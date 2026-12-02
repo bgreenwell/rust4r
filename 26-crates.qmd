@@ -6,7 +6,7 @@
 source("_common.R")
 ```
 
-An R package bundles code with metadata in `DESCRIPTION`, an interface in `NAMESPACE`, documentation, and tests, and `R CMD check` makes sure the pieces fit together. A Rust package, managed by Cargo, has the same pieces, arranged differently: metadata and dependencies in `Cargo.toml`, an interface made of `pub` items in modules, documentation in `///` comments, tests in `#[test]` functions, and a family of `cargo` commands to check it all. This chapter builds a small crate around the running class, split across two files. It also explains paths and `use`, which earlier chapters used under "Syntax ahead" notes. The matching chapters of the Rust book are "Packages, Crates, and Modules" and "Writing Automated Tests" [@rustbook, chaps. 7, 11].
+An R package bundles code with metadata in `DESCRIPTION`, an interface in `NAMESPACE`, documentation, and tests, and `R CMD check` makes sure the pieces fit together. A Rust package, managed by Cargo, has the same pieces, arranged differently: metadata and dependencies in `Cargo.toml`, an interface made of `pub` items in modules, documentation in `///` comments, tests in `#[test]` functions, and a family of `cargo` commands to check it all. This chapter builds a small crate around the running class, split across two files, and uses the `rand` crate [@rand] to draw random values from it. It also explains paths and `use`, which earlier chapters used under "Syntax ahead" notes. The matching chapters of the Rust book are "Packages, Crates, and Modules" and "Writing Automated Tests" [@rustbook, chaps. 7, 11].
 
 ## `DESCRIPTION` and `Cargo.toml`
 
@@ -173,6 +173,82 @@ A `use` can name a module as well as an item: `use std::fmt;` in @sec-display ma
 
 A trait's methods can be called only where the trait itself is in scope (@sec-s7). That's why the `src/main.rs` earlier in this chapter brings in `Distribution` along with `Normal`: without it, `n.std_dev()` fails to compile, and the compiler suggests the missing `use`.
 
+## Sampling with `rand`
+
+The running class has a mean and a variance, but it can't generate data. In R, a new S3 generic adds that, with a method that calls `rnorm()`:
+
+```{r}
+#| label: r-normal-setup
+#| include: false
+normal <- function(mean = 0, sd = 1) {
+  structure(list(mean = mean, sd = sd), class = "normal")
+}
+```
+
+```{r}
+#| label: r-random-sample
+random_sample <- function(x, n) UseMethod("random_sample")
+random_sample.normal <- function(x, n) rnorm(n, x$mean, x$sd)
+
+set.seed(1)
+dist <- normal(10, 2)
+round(random_sample(dist, 5), 2)
+draws <- random_sample(dist, 10000)
+c(mean(draws), sd(draws))
+```
+
+Rust's standard library has no random number generator, so the Rust version uses the `rand` crate. The crate has a trait for types that can be sampled, also named `Distribution`, and I implement it for `Normal` rather than giving `Normal` a sampling method of its own. The trait's one required method, `sample()`, returns a single draw, and the trait builds `sample_iter()`, an endless iterator of draws, on top of it. The crate provides uniform draws but no normal distribution, so `sample()` uses the Box-Muller method, which turns two uniform draws into one standard normal draw [@box1958]:
+
+```{rust}
+#| label: rust-sample-normal
+#| cargo: true
+#| filename: src/main.rs
+mod distributions;
+
+use distributions::{Distribution, Normal};
+use rand::distr::Distribution as _;
+use rand::rngs::StdRng;
+use rand::{Rng, RngExt, SeedableRng};
+use std::f64::consts::PI;
+
+impl rand::distr::Distribution<f64> for Normal {
+    fn sample<R: Rng + ?Sized>(&self, rng: &mut R) -> f64 {
+        // Box-Muller: two uniform draws in [0, 1) make one standard normal;
+        // 1 - u keeps ln() away from 0
+        let u: f64 = rng.random();
+        let v: f64 = rng.random();
+        let z = (-2.0 * (1.0 - u).ln()).sqrt() * (2.0 * PI * v).cos();
+        self.mean() + self.std_dev() * z
+    }
+}
+
+fn main() {
+    let n = Normal::new(10.0, 2.0).unwrap();
+    // set.seed(1), but for this generator only
+    let mut rng = StdRng::seed_from_u64(1);
+
+    for x in n.sample_iter(&mut rng).take(5) {
+        print!("{x:.2} ");
+    }
+    println!();
+
+    let draws: Vec<f64> = n.sample_iter(&mut rng).take(10_000).collect();
+    let mean = draws.iter().sum::<f64>() / 10_000.0;
+    let ss: f64 = draws.iter().map(|x| (x - mean).powi(2)).sum();
+    println!("{mean:.3} {:.3}", (ss / 9_999.0).sqrt());
+}
+```
+
+The generator comes from `StdRng::seed_from_u64(1)`, the counterpart of `set.seed(1)`. In both languages, the 10,000 draws have a mean within 0.02 of 10 and a standard deviation within 0.03 of 2. The draws themselves differ, because R and `rand` use different generators.
+
+The two traits named `Distribution` don't collide, because Rust identifies an item by its path, not its last name. This crate's trait is in scope by name, as before. The `impl` line names `rand`'s by its full path, and `use rand::distr::Distribution as _;` brings its methods, such as `sample_iter()`, into scope without its name. R resolves the same kind of clash by masking: the package attached last owns the name, and the other function is still reachable as `pkg::name()`.
+
+The orphan rule (@sec-s3-traits) allows the `impl`, since the trait comes from another crate but `Normal` is this crate's. And because `sample()` uses only the public `mean()` and `std_dev()`, it can live in `src/main.rs` instead of the module. Its signature is copied from the trait's documentation; the `?Sized` bound also accepts a generator whose type is known only at runtime, which nothing here needs.
+
+::: {.callout-note title="An R habit to drop in Rust"}
+R keeps one generator for the whole session, with its state in `.Random.seed` in the global environment, and every function that draws a random number advances it. A function that draws numbers changes every later draw, and nothing in its signature says so. The `rand` crate has a thread-local generator, `rand::rng()`, but it can't be seeded, so code that needs reproducible draws creates a generator such as `StdRng` and passes it along, as `&mut rng` above. Parts of a program with generators of their own can't change each other's draws, which @sec-concurrency relies on when it gives each parallel task a generator.
+:::
+
 ## Tests
 
 An R package keeps test scripts in `tests/`, and `R CMD check` runs them [@r-exts, sec. 1.1.5]. In base R, a test is a script that stops if something is wrong, usually with `stopifnot()`. External packages, such as **tinytest** [@tinytest] and **testthat** [@testthat], add more structure.
@@ -277,6 +353,7 @@ An R package can contain a Rust crate, usually in `src/rust/`, and call it throu
 | `export()` in `NAMESPACE` | `pub` |
 | `pkg:::internal()` | No equivalent; private means private |
 | `pkg::fun`, `importFrom()` | Paths, `use` |
+| `set.seed()` and `rnorm()` | A seeded `StdRng` and `sample_iter()` |
 | `tests/` and `stopifnot()` | `#[test]` functions and `cargo test` |
 | **roxygen2** `#'` | `///` and `cargo doc` |
 | `R CMD check` | `cargo check`, `clippy`, and `test` |

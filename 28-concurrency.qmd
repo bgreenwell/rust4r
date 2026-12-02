@@ -50,7 +50,7 @@ Nine of the 1,000 estimates are near 15. A search of the whole interval would ha
 
 In R, `mclapply()` is `lapply()` spread over `mc.cores` processes. It relies on forking, so on Windows it runs only with `mc.cores = 1`; there, `parLapply()` with a cluster of separate R sessions does the same job.
 
-Rust's standard library has no random number generator, so the Rust version uses the `rand` crate [@rand]. The factory and `minimize()` are the ones from @sec-closures, compiled but not shown, and `fit()` writes the grid search as a loop:
+The Rust version uses the `rand` crate [@rand], with a seeded generator as in @sec-crates. The factory and `minimize()` are the ones from @sec-closures, compiled but not shown, and `fit()` writes the grid search as a loop:
 
 ```{rust}
 #| label: rust-threads
@@ -137,7 +137,7 @@ fn main() {
 }
 ```
 
-The function `StdRng::seed_from_u64()` creates a generator from a seed, like `set.seed()`, and `rng.random_range(0..data.len())` draws a position from that range, so each pass of the inner loop picks one element of `data` at random. Given the same resample, the two versions of `fit()` agree to four decimal places, so the standard errors differ only because the two languages use different generators; each is reproducible on its own. The `rand` documentation warns that `StdRng`'s algorithm may change in a future version of the crate and that its results may differ between platforms. A fixed `Cargo.lock` (@sec-crates) takes care of the first; for the same results on every platform, the documentation suggests the generator in the `chacha20` crate [@chacha20].
+Each task's `StdRng::seed_from_u64(seed)` gives it a generator of its own, and `rng.random_range(0..data.len())` draws a position from that range, so each pass of the inner loop picks one element of `data` at random. Given the same resample, the two versions of `fit()` agree to four decimal places, so the standard errors differ only because the two languages use different generators; each is reproducible on its own. The `rand` documentation warns that `StdRng`'s algorithm may change in a future version of the crate and that its results may differ between platforms. A fixed `Cargo.lock` (@sec-crates) takes care of the first; for the same results on every platform, the documentation suggests the generator in the `chacha20` crate [@chacha20].
 
 The function `thread::spawn()` starts a thread that runs a closure (@sec-closures) and returns a *join handle*. The thread may outlive the loop iteration that started it, so it can't borrow the loop's variables. With `move`, the closure gets its own copy of `seed` and its own clone of `x`, which is cheap for seven numbers; the next section shows threads that borrow instead.
 

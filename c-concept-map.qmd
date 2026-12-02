@@ -107,6 +107,7 @@ Every chapter from @sec-setup on ends with a summary table. This appendix collec
 | **roxygen2** `#'` | `///` and `cargo doc` | [-@sec-crates] |
 | `R CMD check` | `cargo check`, `cargo clippy`, and `cargo test` | [-@sec-crates] |
 | `styler::style_pkg()` | `cargo fmt` | [-@sec-crates] |
+| `set.seed()` and `rnorm()` | A seeded `StdRng`, and `sample_iter()` from `rand`'s `Distribution` trait | [-@sec-crates] |
 | `Rscript` and `commandArgs()` | A compiled program, with `std::env::args()` or `clap` | [-@sec-cli] |
 | `parallel::mclapply()` | `thread::spawn()`, `thread::scope()`, or `rayon` | [-@sec-concurrency] |
 | `set.seed()` in each parallel task | A seeded generator per task, from `rand` | [-@sec-concurrency] |
