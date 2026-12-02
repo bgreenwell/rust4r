@@ -1,64 +1,621 @@
-# Capstone: `rsummary` {#sec-capstone}
+# Capstone: matrices and least squares {#sec-capstone}
 
 ```{r}
 #| label: setup
 #| include: false
 source("_common.R")
+# The crate's src/lib.rs is a library named lmrs, which src/main.rs uses
+knitr::opts_chunk$set(lib = "lmrs")
 ```
 
-This chapter builds `rsummary`, a command-line tool that reads a CSV file and prints what R's `summary()` and `table()` print for it, digit for digit. It draws on most of the book. Part I supplies `Option` and slices, Part II the running class, and Part III borrowing; Part IV adds iterators, closures, and errors, and this part collections, CSV reading, `clap`, modules, and tests. The data is the `airquality` file from @sec-io. The program is about 330 lines in four files, short enough to read in full, and every line of it is shown below. The Rust book's own project chapter, "An I/O Project: Building a Command Line Program", builds a smaller tool of the same kind [@rustbook, chap. 12].
+This chapter builds `lmrs`, a small linear-algebra library, and a command-line tool on top of it that fits a linear regression to a CSV file and prints what `summary(lm())` prints, apart from the p-values. The library has a matrix type that stores its numbers the way R does, the products and solvers that least squares needs, and a bootstrap that runs in parallel. It draws on most of the book. Part II supplies structs, traits, and operator traits, Part III borrowing, and Part IV iterators, closures, and errors; this part adds CSV reading, modules, `clap`, tests, and threads. The data is the `airquality` file from @sec-io. The program is about 780 lines in seven files, and every line of it is shown below, along with a short program that tries the library out. The Rust book's own project chapter, "An I/O Project: Building a Command Line Program", builds a smaller tool of the same kind [@rustbook, chap. 12].
 
-## R's `summary()` and `table()`
+## Matrices in R
 
-In R, `summary()` of a numeric vector reports its minimum, quartiles, mean, maximum, and number of missing values, and `lapply()` applies it to every column of a data frame:
+An R matrix is a vector with dimensions. Its values are stored column by column, which `as.vector()` shows, and `m[i, j]` counts from 1:
 
 ```{r}
-#| label: r-summaries
+#| label: r-matrix
+m <- matrix(c(1, 2, 3, 4, 5, 6), nrow = 2)
+m
+as.vector(m)
+m[2, 3]
+```
+
+Given values that don't fill the matrix, `matrix()` recycles them, with a warning when they don't divide evenly:
+
+```{r}
+#| label: r-matrix-recycle
+matrix(1:5, nrow = 2)
+```
+
+The operator `*` multiplies element by element, `%*%` is the matrix product, and `t()` transposes. A product needs as many columns on the left as rows on the right, so `m %*% m` fails:
+
+```{r}
+#| label: r-matrix-product
+#| error: true
+a <- m %*% t(m)
+a
+m %*% m
+```
+
+Two more functions complete the set that least squares needs. The Cholesky decomposition, `chol()`, factors a symmetric positive-definite matrix `a` into an upper-triangular `u` with `t(u) %*% u` equal to `a`, and `solve(a, b)` finds the `x` with `a %*% x` equal to `b`:
+
+```{r}
+#| label: r-matrix-solve
+chol(a)
+solve(a, c(1, 2))
+```
+
+## Least squares in R
+
+The tool's target is `summary(lm())` for a model of ozone on temperature and wind:
+
+```{r}
+#| label: r-lm-summary
 aq <- read.csv("data/airquality.csv")
-lapply(aq, summary)
+summary(lm(Ozone ~ Temp + Wind, data = aq))
 ```
 
-Two details are worth copying exactly. The quartiles are R's default quantile, type 7 of the nine that `quantile()` offers [@hyndman1996]. And the number of decimal places differs from column to column: `print()` formats each summary with four significant digits, which takes two decimals for `Ozone`, whose mean is 42.13, but three for `Wind`, whose mean is 9.958. The six statistics in a summary get the same number of decimals, the most that any of them needs, and the count of `NA's` is a whole number.
+Behind the coefficients are the *normal equations*. With a design matrix `x`, a column of 1s for the intercept followed by the predictors, the least-squares coefficients `b` solve `crossprod(x) %*% b == crossprod(x, y)`, where `crossprod(x, y)` is `t(x) %*% y`. The standard errors are the residual standard error times the square roots of the diagonal of `solve(crossprod(x))`, the inverse of `crossprod(x)`.
 
-R's `table()` counts each distinct value:
+With `na.omit()` dropping the rows that `lm()` drops, the same numbers come out by hand:
 
 ```{r}
-#| label: r-table-month
-table(aq$Month)
+#| label: r-lm-by-hand
+d <- na.omit(aq[c("Ozone", "Temp", "Wind")])
+x <- cbind(1, d$Temp, d$Wind)
+y <- d$Ozone
+b <- solve(crossprod(x), crossprod(x, y))
+sigma <- sqrt(sum((y - x %*% b)^2) / (nrow(x) - ncol(x)))
+se <- sigma * sqrt(diag(solve(crossprod(x))))
+cbind(estimate = b[, 1], se)
 ```
 
-The tool will also fit a normal distribution to each column, the running class's job. For each column, it reports the share of values within one standard deviation of the mean, which is about 68% for data that really are normal:
-
-```{r}
-#| label: r-normal-fit
-fits <- sapply(aq, function(x) {
-  x <- x[!is.na(x)]
-  c(mean = mean(x), sd = sd(x),
-    within = 100 * mean(abs(x - mean(x)) <= sd(x)))
-})
-round(fits, 2)
-```
+R's `lm()` doesn't fit the model this way. It uses a QR decomposition of `x`, which stays accurate when predictors are nearly collinear; forming `crossprod(x)` squares the problem's sensitivity to rounding. For data like these, the two methods agree to far more digits than `summary()` prints, and the normal equations need only the pieces above.
 
 ## The plan
 
-The crate has four modules, each in its own file (@sec-crates):
+The crate is a library with a small program on top, the layout @sec-crates described. The file `src/lib.rs` is the root of a library crate, here named `lmrs`, and `src/main.rs` is a binary crate that uses the library through paths such as `lmrs::matrix::Matrix`, as any other crate would. The library's root declares its modules and does nothing else:
+
+```{rust}
+#| label: rust-capstone-lib
+#| write: src/lib.rs
+//! Matrices, least squares, and printing like R.
+
+pub mod boot;
+pub mod distributions;
+pub mod matrix;
+pub mod ols;
+pub mod report;
+pub mod solve;
+```
+
+Each `pub mod` makes a module part of the library's public interface, which `src/main.rs` needs, since it's a separate crate (@sec-crates). The modules, each in its own file:
 
 | File | What it does | Built on |
 |----------------------|------------------------------|--------------|
-| `src/distributions.rs` | The `Distribution` trait and `Normal` | Part II |
-| `src/stats.rs` | Quantiles, summaries, and counts, with tests | @sec-iterators, @sec-collections |
-| `src/report.rs` | Formatting numbers and columns the way R does | @sec-display |
-| `src/main.rs` | Arguments, reading the file, and choosing a report | @sec-io, @sec-cli |
+| `src/matrix.rs` | The `Matrix` type, indexing, and products | @sec-structs, @sec-operators, @sec-errors |
+| `src/solve.rs` | `chol()` and `solve()` | @sec-errors |
+| `src/ols.rs` | Least squares | @sec-iterators |
+| `src/boot.rs` | Bootstrap standard errors, in parallel | @sec-concurrency |
+| `src/distributions.rs` | `Normal`, for a simulation test | @sec-crates |
+| `src/report.rs` | Printing matrices and fits the way R does | @sec-display |
+| `src/main.rs` | The command-line tool | @sec-io, @sec-cli |
 
-## The distributions module
+## The `Matrix` type
 
-The file `src/distributions.rs` holds the trait and the `Normal` half of the running class from @sec-s7, with private fields and a validating `new()`, and one change to `Display`. The capstone has no use for `Uniform` or `+`:
+The file `src/matrix.rs` defines `Matrix`, which keeps its numbers in one `Vec`, column by column as R does, along with its dimensions. The fields are private (@sec-s4), so a `Matrix` can come only from `new()` or the other functions here, and they all keep the length of `data` equal to `nrow * ncol`:
+
+```{rust}
+#| label: rust-capstone-matrix
+#| write: src/matrix.rs
+use std::error::Error;
+use std::fmt;
+use std::ops::{Index, IndexMut};
+
+/// What can go wrong with a matrix operation.
+#[derive(Debug, PartialEq)]
+pub enum MatrixError {
+    /// The data don't fill a matrix of the requested size.
+    DataLength { expected: usize, found: usize },
+    /// The dimensions don't fit the operation, as for `%*%`.
+    NonConformable {
+        left: (usize, usize),
+        right: (usize, usize),
+    },
+    /// `chol()` needs a square matrix.
+    NotSquare { nrow: usize, ncol: usize },
+    /// `chol()` needs a symmetric positive-definite matrix.
+    NotPositiveDefinite,
+}
+
+impl fmt::Display for MatrixError {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        match self {
+            MatrixError::DataLength { expected, found } => {
+                write!(f, "expected {expected} values, found {found}")
+            }
+            MatrixError::NonConformable { left, right } => write!(
+                f,
+                "non-conformable: {} x {} and {} x {}",
+                left.0, left.1, right.0, right.1
+            ),
+            MatrixError::NotSquare { nrow, ncol } => {
+                write!(f, "not square: {nrow} x {ncol}")
+            }
+            MatrixError::NotPositiveDefinite => {
+                write!(f, "not positive definite")
+            }
+        }
+    }
+}
+
+impl Error for MatrixError {}
+
+/// A matrix of numbers, stored column by column, as R stores one.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Matrix {
+    nrow: usize,
+    ncol: usize,
+    data: Vec<f64>,
+}
+
+impl Matrix {
+    /// `matrix(data, nrow, ncol)` in R, but without recycling: `data`
+    /// must hold exactly `nrow * ncol` values, column by column.
+    pub fn new(
+        nrow: usize,
+        ncol: usize,
+        data: Vec<f64>,
+    ) -> Result<Matrix, MatrixError> {
+        if data.len() != nrow * ncol {
+            return Err(MatrixError::DataLength {
+                expected: nrow * ncol,
+                found: data.len(),
+            });
+        }
+        Ok(Matrix { nrow, ncol, data })
+    }
+
+    /// `matrix(0, nrow, ncol)`
+    pub fn zeros(nrow: usize, ncol: usize) -> Matrix {
+        Matrix {
+            nrow,
+            ncol,
+            data: vec![0.0; nrow * ncol],
+        }
+    }
+
+    /// `diag(n)`
+    pub fn identity(n: usize) -> Matrix {
+        let mut m = Matrix::zeros(n, n);
+        for i in 0..n {
+            m[(i, i)] = 1.0;
+        }
+        m
+    }
+
+    /// `cbind()` of columns that all have the same length.
+    pub fn from_columns(
+        columns: &[Vec<f64>],
+    ) -> Result<Matrix, MatrixError> {
+        let nrow = if columns.is_empty() {
+            0
+        } else {
+            columns[0].len()
+        };
+        for column in columns {
+            if column.len() != nrow {
+                return Err(MatrixError::DataLength {
+                    expected: nrow,
+                    found: column.len(),
+                });
+            }
+        }
+        Matrix::new(nrow, columns.len(), columns.concat())
+    }
+
+    pub fn nrow(&self) -> usize {
+        self.nrow
+    }
+
+    pub fn ncol(&self) -> usize {
+        self.ncol
+    }
+
+    /// Column `j` as a slice, which is possible because the columns are
+    /// stored one after another.
+    pub fn col(&self, j: usize) -> &[f64] {
+        &self.data[j * self.nrow..(j + 1) * self.nrow]
+    }
+
+    /// `m[rows, ]`: the given rows, in order, repeats allowed.
+    pub fn rows(&self, rows: &[usize]) -> Matrix {
+        let mut out = Matrix::zeros(rows.len(), self.ncol);
+        for j in 0..self.ncol {
+            for (i, &row) in rows.iter().enumerate() {
+                out[(i, j)] = self[(row, j)];
+            }
+        }
+        out
+    }
+
+    /// `t(m)`
+    pub fn transpose(&self) -> Matrix {
+        let mut out = Matrix::zeros(self.ncol, self.nrow);
+        for j in 0..self.ncol {
+            for i in 0..self.nrow {
+                out[(j, i)] = self[(i, j)];
+            }
+        }
+        out
+    }
+
+    /// `self %*% other`
+    pub fn matmul(&self, other: &Matrix) -> Result<Matrix, MatrixError> {
+        if self.ncol != other.nrow {
+            return Err(MatrixError::NonConformable {
+                left: (self.nrow, self.ncol),
+                right: (other.nrow, other.ncol),
+            });
+        }
+        let mut out = Matrix::zeros(self.nrow, other.ncol);
+        for j in 0..other.ncol {
+            for k in 0..self.ncol {
+                // Going down column k of self, in the order it's stored
+                for i in 0..self.nrow {
+                    out[(i, j)] += self[(i, k)] * other[(k, j)];
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// `crossprod(self, other)`, which is `t(self) %*% other` without
+    /// building the transpose: entry (i, j) pairs column i of `self` with
+    /// column j of `other`.
+    pub fn crossprod(&self, other: &Matrix) -> Result<Matrix, MatrixError> {
+        if self.nrow != other.nrow {
+            return Err(MatrixError::NonConformable {
+                left: (self.ncol, self.nrow),
+                right: (other.nrow, other.ncol),
+            });
+        }
+        let mut out = Matrix::zeros(self.ncol, other.ncol);
+        for i in 0..self.ncol {
+            for j in 0..other.ncol {
+                out[(i, j)] = self
+                    .col(i)
+                    .iter()
+                    .zip(other.col(j))
+                    .map(|(a, b)| a * b)
+                    .sum();
+            }
+        }
+        Ok(out)
+    }
+}
+
+// m[(i, j)], counting from 0. The check matters: without it, an i past the
+// last row would silently read from the next column.
+impl Index<(usize, usize)> for Matrix {
+    type Output = f64;
+
+    fn index(&self, (i, j): (usize, usize)) -> &f64 {
+        assert!(i < self.nrow && j < self.ncol, "subscript out of bounds");
+        &self.data[j * self.nrow + i]
+    }
+}
+
+impl IndexMut<(usize, usize)> for Matrix {
+    fn index_mut(&mut self, (i, j): (usize, usize)) -> &mut f64 {
+        assert!(i < self.nrow && j < self.ncol, "subscript out of bounds");
+        &mut self.data[j * self.nrow + i]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn m23() -> Matrix {
+        Matrix::new(2, 3, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0]).unwrap()
+    }
+
+    #[test]
+    fn stored_by_column() {
+        // matrix(1:6, nrow = 2)[2, 3] in R is 6
+        assert_eq!(m23()[(1, 2)], 6.0);
+        assert_eq!(m23().col(1), &[3.0, 4.0]);
+    }
+
+    #[test]
+    fn wrong_length_is_an_error() {
+        // matrix(1:5, nrow = 2) in R recycles, with a warning
+        let m = Matrix::new(2, 3, vec![1.0, 2.0, 3.0, 4.0, 5.0]);
+        assert_eq!(
+            m,
+            Err(MatrixError::DataLength {
+                expected: 6,
+                found: 5
+            })
+        );
+    }
+
+    #[test]
+    fn crossprod_matches_r() {
+        // crossprod(matrix(1:6, nrow = 2)) in R:
+        // 5 11 17 / 11 25 39 / 17 39 61
+        let c = m23().crossprod(&m23()).unwrap();
+        assert_eq!(c[(0, 0)], 5.0);
+        assert_eq!(c[(1, 2)], 39.0);
+        assert_eq!(c, m23().transpose().matmul(&m23()).unwrap());
+    }
+
+    #[test]
+    fn product_needs_matching_dimensions() {
+        // m %*% m in R: "non-conformable arguments"
+        assert!(m23().matmul(&m23()).is_err());
+    }
+}
+```
+
+Several pieces are new:
+
+- Indexing is a trait: `v[i]` calls on `Index` and `IndexMut` from `std::ops`, as `+` calls on `Add` (@sec-operators). Implementing them for a pair of `usize`s makes `m[(i, j)]` work: a pair in parentheses where R writes `m[i, j]`, and counting from 0. The parameter `(i, j): (usize, usize)` takes the pair apart as it arrives, as `let (i, j) = pair;` would (@sec-enums).
+- Element `(i, j)` sits at position `j * nrow + i` of `data`, its position in R's `as.vector(m)`, counting from 0. The `assert!` in `index()` matters: without it, an `i` past the last row would quietly read the top of the next column, where R reports "subscript out of bounds".
+- Storing the columns one after another makes `col(j)` a slice of `data`, with no copying. The method `crossprod()` uses it: entry `(i, j)` of `t(a) %*% b` pairs column `i` of `a` with column `j` of `b`, so each entry is a `zip()` and a `sum()` over two slices, and the transpose is never built. In `matmul()`, the innermost loop walks down a column of `self`, the order in which its numbers are stored.
+- Each operation that can be given the wrong shapes returns a `Result` with a `MatrixError`, an error enum with `Display` and `Error` (@sec-errors). Where R recycles, `new()` returns `DataLength`; where R stops with "non-conformable arguments", `matmul()` returns `NonConformable`, with both shapes.
+- The function `from_columns()` is `cbind()`. Once it has checked that the columns have the same length, `concat()` (@sec-concurrency) joins them into one `Vec`, which is column-major order already. The method `rows()` is `m[rows, ]`, which the bootstrap uses to pick resampled rows.
+- The tests check the layout, the error that replaces recycling, and `crossprod()` against R, with the R call in a comment.
+
+::: {.callout-warning title="Where the analogy breaks"}
+In R, `*` multiplies matrices element by element, and the matrix product has an operator of its own, `%*%`. Rust has only `*`. An implementation of `Mul` (@sec-operators) would have to pick one of the two meanings, and it could report mismatched shapes only by panicking. So I made the product a method, `matmul()`, that returns a `Result`, and left `*` unimplemented: `a * b` fails to compile instead of meaning something an R user wouldn't expect.
+:::
+
+## Solving linear systems
+
+The file `src/solve.rs` has the two functions that least squares needs. They're free functions, as `chol()` and `solve()` are in R, and they use only the public side of `Matrix`, its methods and its indexing:
+
+```{rust}
+#| label: rust-capstone-solve
+#| write: src/solve.rs
+use crate::matrix::{Matrix, MatrixError};
+
+/// `chol(a)` in R: the upper-triangular `u` with `t(u) %*% u == a`, for a
+/// symmetric positive-definite `a`. Only the upper triangle of `a` is read.
+pub fn chol(a: &Matrix) -> Result<Matrix, MatrixError> {
+    let n = a.nrow();
+    if a.ncol() != n {
+        return Err(MatrixError::NotSquare {
+            nrow: n,
+            ncol: a.ncol(),
+        });
+    }
+    let mut u = Matrix::zeros(n, n);
+    for j in 0..n {
+        // The diagonal: what's left of a[j, j] after the rows above it
+        let mut d = a[(j, j)];
+        for k in 0..j {
+            d -= u[(k, j)] * u[(k, j)];
+        }
+        // Rounding can leave a tiny positive number where exact arithmetic
+        // gives 0, as it does for two identical columns, so anything below
+        // 1e-14 of the starting value counts as 0. R's chol() checks only
+        // for 0; lm() uses a tolerance like this one.
+        if d <= 1e-14 * a[(j, j)] {
+            return Err(MatrixError::NotPositiveDefinite);
+        }
+        u[(j, j)] = d.sqrt();
+        // The rest of row j, to the right of the diagonal
+        for i in j + 1..n {
+            let mut s = a[(j, i)];
+            for k in 0..j {
+                s -= u[(k, j)] * u[(k, i)];
+            }
+            u[(j, i)] = s / u[(j, j)];
+        }
+    }
+    Ok(u)
+}
+
+/// `solve(a, b)` in R for a symmetric positive-definite `a`: the `x` with
+/// `a %*% x == b`. With `chol(a)` as `u`, it solves `t(u) %*% z == b` from
+/// the top down, then `u %*% x == z` from the bottom up.
+pub fn solve(a: &Matrix, b: &Matrix) -> Result<Matrix, MatrixError> {
+    let u = chol(a)?;
+    let n = u.nrow();
+    if b.nrow() != n {
+        return Err(MatrixError::NonConformable {
+            left: (n, n),
+            right: (b.nrow(), b.ncol()),
+        });
+    }
+    let mut x = b.clone();
+    for c in 0..b.ncol() {
+        for i in 0..n {
+            let mut s = x[(i, c)];
+            for k in 0..i {
+                s -= u[(k, i)] * x[(k, c)];
+            }
+            x[(i, c)] = s / u[(i, i)];
+        }
+        for i in (0..n).rev() {
+            let mut s = x[(i, c)];
+            for k in i + 1..n {
+                s -= u[(i, k)] * x[(k, c)];
+            }
+            x[(i, c)] = s / u[(i, i)];
+        }
+    }
+    Ok(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-6
+    }
+
+    #[test]
+    fn chol_matches_r() {
+        // chol(matrix(c(3, 11, 11, 45), 2)) in R:
+        // 1.732051 6.350853 / 0 2.160247
+        let a = Matrix::new(2, 2, vec![3.0, 11.0, 11.0, 45.0]).unwrap();
+        let u = chol(&a).unwrap();
+        assert!(close(u[(0, 0)], 1.732051));
+        assert!(close(u[(0, 1)], 6.350853));
+        assert!(close(u[(1, 1)], 2.160247));
+        assert_eq!(u[(1, 0)], 0.0);
+    }
+
+    #[test]
+    fn chol_rejects_indefinite() {
+        // chol(matrix(c(1, 2, 2, 1), 2)) in R: "the leading minor of order 2
+        // is not positive"
+        let a = Matrix::new(2, 2, vec![1.0, 2.0, 2.0, 1.0]).unwrap();
+        assert_eq!(chol(&a), Err(MatrixError::NotPositiveDefinite));
+    }
+
+    #[test]
+    fn solve_matches_r() {
+        // solve(matrix(c(2, 1, 1, 3), 2), c(1, 2)) in R: 0.2 0.6
+        let a = Matrix::new(2, 2, vec![2.0, 1.0, 1.0, 3.0]).unwrap();
+        let b = Matrix::new(2, 1, vec![1.0, 2.0]).unwrap();
+        let x = solve(&a, &b).unwrap();
+        assert!(close(x[(0, 0)], 0.2));
+        assert!(close(x[(1, 0)], 0.6));
+    }
+}
+```
+
+The Cholesky loop fills in `u` one column at a time. For column `j`, the diagonal entry is what remains of `a[j, j]` after subtracting the squares already above it in that column, and each entry to its right takes one more subtraction and a division. The diagonal entry is a square root, so the number under it has to be positive; when it isn't, `a` isn't positive definite, and `chol()` returns the error that R's `chol()` reports as "the leading minor of order 2 is not positive".
+
+The tolerance in that check is the one difference from R. For a design matrix with two identical columns, exact arithmetic would leave a 0 under the square root, but rounding usually leaves a tiny positive number, which R's `chol()` accepts. R's `lm()` catches the problem with a tolerance of its own, so I gave this `chol()` one too, and a repeated predictor is an error rather than a fit with absurd standard errors.
+
+Then `solve()` uses the factor twice. Since `a` is `t(u) %*% u`, solving `a %*% x == b` means solving `t(u) %*% z == b` from the top down, one new unknown per row, and then `u %*% x == z` from the bottom up, with `(0..n).rev()` counting down (@sec-setup). R's `solve()` works for any invertible square matrix; this one works only for the symmetric positive-definite kind, which is all least squares needs.
+
+## Least squares
+
+The file `src/ols.rs` fits the model. Its `fit()` follows the R code above step by step, and a `Fit` holds what `summary(lm())` prints:
+
+```{rust}
+#| label: rust-capstone-ols
+#| write: src/ols.rs
+use crate::matrix::{Matrix, MatrixError};
+use crate::solve::solve;
+
+/// A least-squares fit: what `summary(lm())` reports, without p-values.
+pub struct Fit {
+    pub coef: Vec<f64>,
+    pub se: Vec<f64>,
+    /// The residual standard error
+    pub sigma: f64,
+    /// The residual degrees of freedom
+    pub df: usize,
+    pub r_squared: f64,
+    pub adj_r_squared: f64,
+    pub f_stat: f64,
+}
+
+/// Fits `y`, a one-column matrix, on the columns of `x` by least squares,
+/// as `lm(y ~ x - 1)`. The first column of `x` should be the intercept's
+/// 1s.
+pub fn fit(x: &Matrix, y: &Matrix) -> Result<Fit, MatrixError> {
+    let (n, p) = (x.nrow(), x.ncol());
+    let xtx = x.crossprod(x)?;
+    // solve(crossprod(x), crossprod(x, y)) in R
+    let b = solve(&xtx, &x.crossprod(y)?)?;
+    // solve(crossprod(x)) in R, which a missing b makes the inverse
+    let xtx_inv = solve(&xtx, &Matrix::identity(p))?;
+
+    let fitted = x.matmul(&b)?;
+    let rss: f64 = y
+        .col(0)
+        .iter()
+        .zip(fitted.col(0))
+        .map(|(yi, fi)| (yi - fi).powi(2))
+        .sum();
+    let mean = y.col(0).iter().sum::<f64>() / n as f64;
+    let tss: f64 = y.col(0).iter().map(|yi| (yi - mean).powi(2)).sum();
+
+    // solve() succeeded, so x has full column rank and n >= p
+    let df = n - p;
+    let sigma = (rss / df as f64).sqrt();
+    let coef: Vec<f64> = (0..p).map(|j| b[(j, 0)]).collect();
+    let se: Vec<f64> =
+        (0..p).map(|j| sigma * xtx_inv[(j, j)].sqrt()).collect();
+    let r_squared = 1.0 - rss / tss;
+    Ok(Fit {
+        coef,
+        se,
+        sigma,
+        df,
+        r_squared,
+        adj_r_squared: 1.0 - (1.0 - r_squared) * (n - 1) as f64 / df as f64,
+        f_stat: ((tss - rss) / (p - 1) as f64) / (rss / df as f64),
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-6
+    }
+
+    #[test]
+    fn simple_regression_matches_lm() {
+        // summary(lm(c(2, 4, 5, 8) ~ c(1, 2, 3, 4))) in R: estimates 0 and
+        // 1.9, standard errors 0.7245688 and 0.2645751, sigma 0.5916080,
+        // R-squared 0.9626667
+        let x = Matrix::from_columns(&[
+            vec![1.0, 1.0, 1.0, 1.0],
+            vec![1.0, 2.0, 3.0, 4.0],
+        ])
+        .unwrap();
+        let y = Matrix::new(4, 1, vec![2.0, 4.0, 5.0, 8.0]).unwrap();
+        let f = fit(&x, &y).unwrap();
+        assert!(close(f.coef[0], 0.0));
+        assert!(close(f.coef[1], 1.9));
+        assert!(close(f.se[0], 0.7245688));
+        assert!(close(f.se[1], 0.2645751));
+        assert!(close(f.sigma, 0.5916080));
+        assert!(close(f.r_squared, 0.9626667));
+        assert_eq!(f.df, 2);
+    }
+}
+```
+
+Taking `y` as a one-column matrix lets `x.crossprod(y)` compute `t(x) %*% y`. R's `solve(a)` with no `b` returns the inverse; Rust has no default arguments, so `fit()` passes the identity matrix, R's `diag(p)`, as `b`. The residual degrees of freedom, `n - p`, can't underflow: with fewer rows than columns, `crossprod(x)` couldn't be positive definite, and `solve()` would already have returned an error.
+
+R-squared, its adjusted version, and the F statistic come from the residual and total sums of squares, as in `summary.lm()`, and like the tool's other output they assume the first column is the intercept. The test fits a regression small enough to check by hand. R's estimate of its intercept is 1.3e-15 rather than 0, one reason the test compares with a tolerance.
+
+## The bootstrap
+
+The standard errors in `summary(lm())` rest on assumptions, among them that the errors have the same variance throughout. The bootstrap estimates them without that formula: resample the rows with replacement, refit, and take the standard deviation of each coefficient over many refits. In R:
+
+```{r}
+#| label: r-lm-boot
+set.seed(1)
+coefs <- replicate(2000, {
+  rows <- sample(nrow(d), replace = TRUE)
+  coef(lm(Ozone ~ Temp + Wind, data = d[rows, ]))
+})
+apply(coefs, 1, sd)
+```
 
 ```{rust}
 #| label: rust-capstone-distributions
 #| write: src/distributions.rs
+#| echo: false
 use std::fmt;
 
+/// A random variable's mean and variance, with a default standard deviation.
 pub trait Distribution {
     fn mean(&self) -> f64;
     fn variance(&self) -> f64;
@@ -68,6 +625,7 @@ pub trait Distribution {
     }
 }
 
+/// A normal distribution with a positive standard deviation.
 #[derive(Debug, Clone, Copy)]
 pub struct Normal {
     mean: f64,
@@ -75,12 +633,20 @@ pub struct Normal {
 }
 
 impl Normal {
+    /// Creates a normal distribution, or explains why it can't.
+    ///
+    /// Returns an error if `sd` is not positive.
     pub fn new(mean: f64, sd: f64) -> Result<Normal, String> {
-        if sd > 0.0 {
-            Ok(Normal { mean, sd })
-        } else {
-            Err(format!("sd must be positive, not {sd}"))
-        }
+        let sd = check_sd(sd)?;
+        Ok(Normal { mean, sd })
+    }
+}
+
+fn check_sd(sd: f64) -> Result<f64, String> {
+    if sd > 0.0 {
+        Ok(sd)
+    } else {
+        Err(format!("sd must be positive, not {sd}"))
     }
 }
 
@@ -94,159 +660,128 @@ impl Distribution for Normal {
     }
 }
 
-// `{:.2}` sets the decimal places for both parameters
 impl fmt::Display for Normal {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        match f.precision() {
-            Some(p) => write!(
-                f,
-                "Normal(mean = {:.*}, sd = {:.*})",
-                p, self.mean, p, self.sd
-            ),
-            None => {
-                write!(f, "Normal(mean = {}, sd = {})", self.mean, self.sd)
-            }
-        }
+        write!(f, "Normal(mean = {}, sd = {})", self.mean, self.sd)
+    }
+}
+
+// Draws for simulation, as in the "Sampling with rand" section of the
+// crates chapter: two uniform draws make one standard normal (Box-Muller)
+impl rand::distr::Distribution<f64> for Normal {
+    fn sample<R: rand::Rng + ?Sized>(&self, rng: &mut R) -> f64 {
+        use rand::RngExt;
+        let u: f64 = rng.random();
+        let v: f64 = rng.random();
+        let z = (-2.0 * (1.0 - u).ln()).sqrt()
+            * (2.0 * std::f64::consts::PI * v).cos();
+        self.mean + self.sd * z
     }
 }
 ```
 
-The call `f.precision()` returns the precision a caller asked for, as an `Option`: `Some(2)` for `{:.2}`, `None` for plain `{}`. Passing it on with `{:.*}`, which takes the precision from the argument before the value (@sec-cli), makes `format!("{dist:.2}")` round both parameters to two decimals.
-
-## Statistics
-
-The module `src/stats.rs` computes the numbers. It works on a column as a slice of `Option<f64>`, with `None` for each `NA` (@sec-missingness):
+The file `src/boot.rs` does the same. As in @sec-concurrency, I split the refits across four tasks that `rayon` runs in parallel, each with its own seeded generator:
 
 ```{rust}
-#| label: rust-capstone-stats
-#| write: src/stats.rs
-/// The numbers `summary()` reports for a numeric vector.
-pub struct Summary {
-    pub min: f64,
-    pub q1: f64,
-    pub median: f64,
-    pub mean: f64,
-    pub q3: f64,
-    pub max: f64,
-    pub missing: usize,
+#| label: rust-capstone-boot
+#| write: src/boot.rs
+use crate::matrix::{Matrix, MatrixError};
+use crate::ols::fit;
+use rand::rngs::StdRng;
+use rand::{RngExt, SeedableRng};
+use rayon::prelude::*;
+
+/// Bootstrap standard errors of the coefficients from `reps` resamples of
+/// the rows, split across four tasks seeded `seed` to `seed + 3`.
+pub fn boot_se(
+    x: &Matrix,
+    y: &Matrix,
+    reps: usize,
+    seed: u64,
+) -> Result<Vec<f64>, MatrixError> {
+    let batches: Vec<Vec<Vec<f64>>> = (0..4)
+        .into_par_iter()
+        .map(|task| {
+            // 2001 resamples split as 501, 500, 500, 500
+            let n = reps / 4 + if task < reps % 4 { 1 } else { 0 };
+            refit(x, y, n, seed + task as u64)
+        })
+        .collect::<Result<_, _>>()?;
+    let coefs = batches.concat();
+    let se = (0..x.ncol())
+        .map(|j| {
+            let values: Vec<f64> = coefs.iter().map(|c| c[j]).collect();
+            sd(&values)
+        })
+        .collect();
+    Ok(se)
 }
 
-/// Summarizes a column, or returns `None` if every value is missing.
-pub fn summarize(column: &[Option<f64>]) -> Option<Summary> {
-    // x[!is.na(x)] in R: flatten() skips the Nones
-    let mut values: Vec<f64> = column.iter().flatten().copied().collect();
-    if values.is_empty() {
-        return None;
+/// Refits the model to `reps` resamples of the rows, as
+/// `replicate(reps, coef(lm(...)[sample(n, replace = TRUE), ]))`.
+fn refit(
+    x: &Matrix,
+    y: &Matrix,
+    reps: usize,
+    seed: u64,
+) -> Result<Vec<Vec<f64>>, MatrixError> {
+    let mut rng = StdRng::seed_from_u64(seed);
+    let n = x.nrow();
+    let mut coefs = Vec::new();
+    for _ in 0..reps {
+        let rows: Vec<usize> =
+            (0..n).map(|_| rng.random_range(0..n)).collect();
+        coefs.push(fit(&x.rows(&rows), &y.rows(&rows))?.coef);
     }
-    values.sort_by(f64::total_cmp);
-    Some(Summary {
-        min: values[0],
-        q1: quantile(&values, 0.25),
-        median: quantile(&values, 0.5),
-        mean: mean(&values),
-        q3: quantile(&values, 0.75),
-        max: values[values.len() - 1],
-        missing: column.len() - values.len(), // the skipped Nones
-    })
+    Ok(coefs)
 }
 
-/// R's default quantile (type 7) of values sorted in increasing order.
-/// Panics if `sorted` is empty.
-pub fn quantile(sorted: &[f64], p: f64) -> f64 {
-    let h = (sorted.len() - 1) as f64 * p;
-    let lo = h.floor() as usize;
-    let hi = h.ceil() as usize;
-    sorted[lo] + (h - lo as f64) * (sorted[hi] - sorted[lo])
-}
-
-/// The mean, or `NaN` for an empty slice, as `mean(numeric(0))` is in R.
-pub fn mean(values: &[f64]) -> f64 {
-    values.iter().sum::<f64>() / values.len() as f64
-}
-
-/// The sample standard deviation, as `sd()` computes it, or `NaN` for
-/// fewer than two values, where `sd()` returns `NA`.
-pub fn sd(values: &[f64]) -> f64 {
-    if values.len() < 2 {
-        return f64::NAN;
-    }
-    let m = mean(values);
-    let ss: f64 = values.iter().map(|x| (x - m) * (x - m)).sum();
-    (ss / (values.len() - 1) as f64).sqrt()
-}
-
-/// Counts each distinct value, in increasing order, as `table()` does.
-pub fn table(column: &[Option<f64>]) -> Vec<(f64, usize)> {
-    let mut values: Vec<f64> = column.iter().flatten().copied().collect();
-    values.sort_by(f64::total_cmp);
-    let mut counts: Vec<(f64, usize)> = Vec::new();
-    // After sorting, equal values sit together, so each value either adds
-    // to the last count or starts a new one
-    for x in values {
-        match counts.last_mut() {
-            Some((value, n)) if *value == x => *n += 1,
-            _ => counts.push((x, 1)),
-        }
-    }
-    counts
+fn sd(values: &[f64]) -> f64 {
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let ss: f64 = values.iter().map(|v| (v - mean).powi(2)).sum();
+    (ss / (n - 1.0)).sqrt()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::distributions::Normal;
+    use rand::distr::Distribution as _;
 
     #[test]
-    fn quantiles_match_r() {
-        // quantile(c(1, 2, 3, 4)) in R: 1.00 1.75 2.50 3.25 4.00
-        let x = vec![1.0, 2.0, 3.0, 4.0];
-        assert_eq!(quantile(&x, 0.25), 1.75);
-        assert_eq!(quantile(&x, 0.5), 2.5);
-        assert_eq!(quantile(&x, 0.75), 3.25);
-    }
-
-    #[test]
-    fn missing_values_are_counted() {
-        // summary(c(3, NA, 1)) in R: median 2, and 1 NA
-        let column = vec![Some(3.0), None, Some(1.0)];
-        let s = summarize(&column).unwrap();
-        assert_eq!(s.missing, 1);
-        assert_eq!(s.median, 2.0);
-    }
-
-    #[test]
-    fn table_counts_in_order() {
-        // table(c(6, 5, NA, 6)) in R: one 5 and two 6s
-        let column = vec![Some(6.0), Some(5.0), None, Some(6.0)];
-        assert_eq!(table(&column), vec![(5.0, 1), (6.0, 2)]);
-    }
-
-    #[test]
-    fn sd_needs_two_values() {
-        // sd(5) in R is NA
-        assert!(sd(&[5.0]).is_nan());
+    fn recovers_simulated_coefficients() {
+        // x <- runif(1000, 0, 10); y <- 2 + 3 * x + rnorm(1000) in R
+        let mut rng = StdRng::seed_from_u64(1);
+        let noise = Normal::new(0.0, 1.0).unwrap();
+        let x: Vec<f64> =
+            (0..1000).map(|_| rng.random_range(0.0..10.0)).collect();
+        let y: Vec<f64> = x
+            .iter()
+            .map(|xi| 2.0 + 3.0 * xi + noise.sample(&mut rng))
+            .collect();
+        let design = Matrix::from_columns(&[vec![1.0; 1000], x]).unwrap();
+        let f = fit(&design, &Matrix::new(1000, 1, y).unwrap()).unwrap();
+        assert!((f.coef[0] - 2.0).abs() < 0.25);
+        assert!((f.coef[1] - 3.0).abs() < 0.05);
     }
 }
 ```
 
-A few pieces are new:
+Each task calls `refit()`, the loop from the R code: draw `n` row numbers, take those rows of `x` and `y` with `rows()`, and keep the coefficients. Each task returns a `Result`, since a resample can make `fit()` fail, and collecting an iterator of `Result`s into one `Result<Vec<_>, _>` gives `Ok` with all the values or the first `Err`. The `?` after `collect()` then stops the whole bootstrap at the first failed fit. Collecting `Option`s works the same way, which `src/main.rs` uses below.
 
-- `column.iter().flatten()` keeps the values inside the `Some`s and skips the `None`s, because an `Option` counts as a collection of zero or one items. Combined with `copied()` and `collect()`, it's R's `x[!is.na(x)]`.
-- `values.sort_by(f64::total_cmp)` sorts the numbers. Plain `sort()` doesn't compile for `f64`, for the same reason `max()` didn't in @sec-iterators: `NaN` has no place in the usual order. The function `total_cmp` is a complete order that places `NaN` beyond the infinities, and `sort_by()` takes it as a function, as `map(f64::sqrt)` did in @sec-closures.
-- `quantile()` implements type 7. For `n` sorted values, the quantile for `p` lies at position `h = (n - 1) * p`, counting from zero, and is interpolated between the values on either side of it.
-- `table()` counts by walking the sorted values. Calling `counts.last_mut()` returns a mutable reference to the last `(value, count)` pair, if there is one, and the pattern `Some((value, n))` makes `value` and `n` references into it, which is why the arm writes `*value` and `*n`. The first arm matches when that count is for the same value: the `if` after the pattern is a *guard*, a condition the arm must also meet. Otherwise the second arm starts a new count. Sorting first puts equal values next to each other and the counts in the order `table()` uses.
-- `sd()` returns `NaN` for fewer than two values, as R's `sd(5)` returns `NA`. Without the check, it would divide by zero, or, for an empty slice, subtract 1 from a length of 0, which panics in a debug build.
-- The tests compare `quantile()` with R's `quantile(c(1, 2, 3, 4))`, check that missing values are counted and skipped, and check that `sd()` of one value is `NaN`.
-
-Running the tests needs a `src/main.rs`, so they run below, once the program is complete.
+The test at the bottom closes the running class's story. It simulates data with known coefficients, `y = 2 + 3 * x` plus noise drawn from `Normal` with the sampling code from @sec-crates, and checks that `fit()` recovers them. That `Normal` comes from `src/distributions.rs`, the module from @sec-crates with its `rand` implementation moved inside, so it isn't shown again.
 
 ## Printing like R
 
-The file `src/report.rs` reproduces R's layout:
+The file `src/report.rs` prints matrices and fits the way R does:
 
 ```{rust}
 #| label: rust-capstone-report
 #| write: src/report.rs
-use crate::stats::Summary;
+use crate::matrix::Matrix;
+use crate::ols::Fit;
+use std::fmt;
 
 /// The decimal places R's `format(x, digits = 4)` would use: enough to show
 /// each value to 4 significant digits, without trailing zeros.
@@ -270,253 +805,359 @@ fn decimals(values: &[f64], digits: i32) -> usize {
     most
 }
 
-/// Prints names over values, right-aligned in columns of one width, as R
-/// prints a named vector.
-fn print_columns(names: &[String], values: &[String]) {
-    let width = names
+/// `x` to 4 significant digits, as `format(signif(x, 4))`.
+fn signif(x: f64) -> String {
+    let places = decimals(&[x], 4);
+    format!("{x:.places$}")
+}
+
+/// Lays out rows of cells the way R prints a matrix, each column as wide as
+/// its widest cell, one space apart. Cells are right-aligned, except names
+/// in the first column when `left_names` is true.
+fn layout(rows: &[Vec<String>], left_names: bool) -> String {
+    let widths: Vec<usize> = (0..rows[0].len())
+        .map(|j| rows.iter().map(|row| row[j].len()).max().unwrap_or(0))
+        .collect();
+    let lines: Vec<String> = rows
         .iter()
-        .chain(values)
-        .map(|s| s.len())
-        .max()
-        .unwrap_or(0);
-    let line = |cells: &[String]| -> String {
-        cells.iter().map(|s| format!("{s:>width$} ")).collect()
-    };
-    println!("{}", line(names));
-    println!("{}", line(values));
+        .map(|row| {
+            let width = widths[0];
+            let mut line = if left_names {
+                format!("{:<width$}", row[0])
+            } else {
+                format!("{:>width$}", row[0])
+            };
+            for (cell, &width) in row.iter().zip(&widths).skip(1) {
+                line.push_str(&format!(" {cell:>width$}"));
+            }
+            line
+        })
+        .collect();
+    lines.join("\n")
 }
 
-pub fn print_summary(name: &str, s: &Summary) {
-    let numbers = vec![s.min, s.q1, s.median, s.mean, s.q3, s.max];
-    let places = decimals(&numbers, 4);
-    let mut names: Vec<String> =
-        vec!["Min.", "1st Qu.", "Median", "Mean", "3rd Qu.", "Max."]
-            .into_iter()
-            .map(String::from)
-            .collect();
-    let mut values: Vec<String> =
-        numbers.iter().map(|x| format!("{x:.places$}")).collect();
-    // summary() adds an NA's column only when there are missing values
-    if s.missing > 0 {
-        names.push(String::from("NA's"));
-        values.push(s.missing.to_string());
+// print(m) in R: each column to 7 significant digits, with labels such as
+// [,1] and [1,]
+impl fmt::Display for Matrix {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let mut header = vec![String::new()];
+        for j in 0..self.ncol() {
+            header.push(format!("[,{}]", j + 1));
+        }
+        let mut rows = vec![header];
+        for i in 0..self.nrow() {
+            rows.push(vec![format!("[{},]", i + 1)]);
+        }
+        for j in 0..self.ncol() {
+            let places = decimals(self.col(j), 7);
+            for (i, x) in self.col(j).iter().enumerate() {
+                rows[i + 1].push(format!("{x:.places$}"));
+            }
+        }
+        write!(f, "{}", layout(&rows, false))
     }
-    println!("${name}"); // the label lapply() prints above each summary
-    print_columns(&names, &values);
-    println!();
 }
 
-pub fn print_table(counts: &[(f64, usize)]) {
-    let names: Vec<String> =
-        counts.iter().map(|(value, _)| value.to_string()).collect();
-    let values: Vec<String> =
-        counts.iter().map(|(_, n)| n.to_string()).collect();
-    // table(aq$Month) starts with its dimension's name, which is empty
+/// Prints a fit the way `summary(lm())` does, without p-values. `boot`
+/// adds a column of bootstrap standard errors.
+pub fn print_fit(
+    names: &[String],
+    fit: &Fit,
+    boot: Option<&Vec<f64>>,
+    dropped: usize,
+) {
+    let t: Vec<f64> =
+        fit.coef.iter().zip(&fit.se).map(|(b, se)| b / se).collect();
+    // Estimates and standard errors share their decimals, as in R
+    let places = decimals(&[fit.coef.clone(), fit.se.clone()].concat(), 4);
+    let t_places = decimals(&t, 4).min(3);
+
+    let mut header = vec!["", "Estimate", "Std. Error", "t value"];
+    if boot.is_some() {
+        header.push("Boot SE");
+    }
+    let mut rows = vec![header.iter().map(|s| s.to_string()).collect()];
+    for j in 0..fit.coef.len() {
+        let mut row = vec![
+            names[j].clone(),
+            format!("{:.places$}", fit.coef[j]),
+            format!("{:.places$}", fit.se[j]),
+            format!("{:.t_places$}", t[j]),
+        ];
+        if let Some(se) = boot {
+            row.push(format!("{:.places$}", se[j]));
+        }
+        rows.push(row);
+    }
+
+    println!("Coefficients:");
+    println!("{}", layout(&rows, true));
     println!();
-    print_columns(&names, &values);
+    println!(
+        "Residual standard error: {} on {} degrees of freedom",
+        signif(fit.sigma),
+        fit.df
+    );
+    if dropped > 0 {
+        println!("  ({dropped} observations deleted due to missingness)");
+    }
+    println!(
+        "Multiple R-squared:  {},  Adjusted R-squared:  {}",
+        signif(fit.r_squared),
+        signif(fit.adj_r_squared)
+    );
+    println!(
+        "F-statistic: {} on {} and {} DF",
+        signif(fit.f_stat),
+        fit.coef.len() - 1,
+        fit.df
+    );
 }
 ```
 
 The function `decimals()` follows R's rule for `format(x, digits = 4)`. For each value, it works out how many decimals four significant digits would take, from the value's order of magnitude, formats the value with that many, and counts the decimals that remain after dropping trailing zeros. The largest count wins. Within it, `split_once('.')` splits the text at the decimal point, returning `None` if there isn't one, and `trim_end_matches('0')` drops the trailing zeros. The loop header `for &x in values` takes each `&f64` apart as it arrives, so `x` is the `f64` itself.
 
-Two format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, and `{s:>width$}` right-aligns `s` in a field `width` characters wide. The function `print_columns()` computes one width for every cell, names and values together, using `chain()` to go through `names` and then `values` as one iterator, and prints each cell followed by a space, as R does when it prints a named vector. The closure `line` builds one row of output; it borrows `width` from the function around it (@sec-closures), and its `-> String` return type tells `collect()` to join the cells into one `String`.
+Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns labels such as `[10,]` but left-aligns names such as `(Intercept)`, hence the `left_names` argument.
 
-The line `use crate::stats::Summary;` is a path from the root of the crate (@sec-crates), because `Summary` is defined in a sibling module.
+The implementation of `Display` for `Matrix` lives here rather than in `src/matrix.rs`. A crate can implement a trait for any type it defines, in any of its modules (@sec-s3-traits), so all of the printing can sit in one file. Like R's `print()`, it shows each column to 7 significant digits. The function `print_fit()` follows `summary(lm())`, which gives the estimates and standard errors the same number of decimals and the t values at most 3. Its `boot` argument is an `Option`, with a column of bootstrap standard errors when there is one.
+
+With `Display` in place, a short `src/main.rs` can check the library against the R session at the start of the chapter:
+
+```{rust}
+#| label: rust-capstone-demo
+#| cargo: true
+#| filename: src/main.rs
+use lmrs::matrix::Matrix;
+use lmrs::solve::{chol, solve};
+use std::error::Error;
+
+fn main() -> Result<(), Box<dyn Error>> {
+    let m = Matrix::new(2, 3, vec![1.0, 2.0, 3.0, 4.0, 5.0, 6.0])?;
+    println!("{m}");
+    println!("{}", m[(1, 2)]);
+
+    let a = m.matmul(&m.transpose())?;
+    println!("{a}");
+    println!("{}", chol(&a)?);
+    let b = Matrix::new(2, 1, vec![1.0, 2.0])?;
+    println!("{}", solve(&a, &b)?);
+    // The error R reported as "non-conformable arguments"
+    println!("{:?}", m.matmul(&m));
+    Ok(())
+}
+```
+
+The numbers match R's, and so does the layout, except that R printed the solution as a vector, `[1] -1.333333  1.083333`, where `lmrs` prints a one-column matrix. The last line is the error that R reported as "non-conformable arguments", here a value.
 
 ## The program
 
-Finally, `src/main.rs` declares the modules, defines the arguments with `clap` (@sec-cli), reads the file, and picks a report:
+Finally, `src/main.rs` reads the arguments and the file, builds the design matrix, and prints the fit:
 
 ```{rust}
 #| label: rust-capstone-main
 #| cargo: true
 #| filename: src/main.rs
-#| bin: rsummary
-#| args: [data/airquality.csv]
-mod distributions;
-mod report;
-mod stats;
-
+#| bin: lmrs
+#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind"]
 use clap::Parser;
-use distributions::{Distribution, Normal};
+use lmrs::boot::boot_se;
+use lmrs::matrix::Matrix;
+use lmrs::ols::fit;
+use lmrs::report::print_fit;
 use std::error::Error;
 
-/// Summarize the numeric columns of a CSV file, as R's summary() does
+/// Fit a linear model by least squares, as R's lm() does
 #[derive(Parser)]
 struct Args {
     /// The CSV file to read
     file: String,
 
-    /// Count the values in this column, as table() does
+    /// The response column
     #[arg(short, long)]
-    table: Option<String>,
+    response: String,
 
-    /// Fit a normal distribution to each column
+    /// The predictor columns, separated by commas
+    #[arg(short, long, value_delimiter = ',')]
+    predictors: Vec<String>,
+
+    /// Resamples for bootstrap standard errors
     #[arg(short, long)]
-    normal: bool,
+    boot: Option<usize>,
+
+    /// The seed for the bootstrap
+    #[arg(short, long, default_value_t = 1)]
+    seed: u64,
 }
 
-struct Column {
-    name: String,
-    values: Vec<Option<f64>>,
+/// A field as a number, or `None` for `NA` or an empty field, as
+/// `read.csv()` reads them.
+fn number(field: &str) -> Result<Option<f64>, String> {
+    if field == "NA" || field.is_empty() {
+        return Ok(None);
+    }
+    match field.parse() {
+        Ok(x) => Ok(Some(x)),
+        Err(_) => Err(format!("{field:?} is not a number")),
+    }
 }
 
-/// Reads a CSV file into columns of numbers, with `NA` or an empty field as
-/// `None`. Any other field that isn't a number is an error.
-fn read_columns(path: &str) -> Result<Vec<Column>, Box<dyn Error>> {
+/// The named columns of a CSV file, without the rows that had an `NA`.
+struct Complete {
+    columns: Vec<Vec<f64>>,
+    dropped: usize,
+}
+
+/// Reads the named columns, keeping only the rows in which all of them
+/// have a value, as `na.omit()` does.
+fn read_complete(
+    path: &str,
+    names: &[String],
+) -> Result<Complete, Box<dyn Error>> {
     let mut reader = csv::Reader::from_path(path)?;
-    // One empty column per header; the records below fill them in
-    let mut columns: Vec<Column> = reader
-        .headers()?
-        .iter()
-        .map(|name| Column {
-            name: name.to_string(),
-            values: Vec::new(),
-        })
-        .collect();
+    let headers = reader.headers()?;
+    let mut index = Vec::new();
+    for name in names {
+        let i = headers
+            .iter()
+            .position(|h| h == name)
+            .ok_or(format!("no column named {name}"))?;
+        index.push(i);
+    }
 
+    let mut columns = vec![Vec::new(); names.len()];
+    let mut dropped = 0;
     for result in reader.records() {
         let record = result?;
-        for (column, field) in columns.iter_mut().zip(record.iter()) {
-            // In a numeric column, read.csv() reads NA and "" as NA
-            let value = if field == "NA" || field.is_empty() {
-                None
-            } else {
-                let x: f64 = field.parse().map_err(|_| {
-                    format!(
-                        "column {}: {field:?} is not a number",
-                        column.name
-                    )
-                })?;
-                Some(x)
-            };
-            column.values.push(value);
+        let mut fields = Vec::new();
+        for &i in &index {
+            fields.push(number(&record[i])?);
+        }
+        // Some(row) if every field has a value, None if any is NA
+        let row: Option<Vec<f64>> = fields.into_iter().collect();
+        match row {
+            Some(values) => {
+                for (column, x) in columns.iter_mut().zip(values) {
+                    column.push(x);
+                }
+            }
+            None => dropped += 1,
         }
     }
-    Ok(columns)
+    Ok(Complete { columns, dropped })
 }
 
 fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    let columns = read_columns(&args.file)?;
+    let names =
+        [vec![args.response.clone()], args.predictors.clone()].concat();
+    let data = read_complete(&args.file, &names)?;
 
-    if let Some(name) = &args.table {
-        let column = columns
-            .iter()
-            .find(|c| &c.name == name)
-            .ok_or(format!("no column named {name}"))?;
-        report::print_table(&stats::table(&column.values));
-    } else if args.normal {
-        for column in &columns {
-            let values: Vec<f64> =
-                column.values.iter().flatten().copied().collect();
-            // With fewer than two values, sd() is NaN, and Normal::new()
-            // would return an error that ends the program
-            if values.len() < 2 {
-                continue;
-            }
-            let dist =
-                Normal::new(stats::mean(&values), stats::sd(&values))?;
-            // R's mean(abs(x - mean(x)) <= sd(x)), as a count
-            let within = values
-                .iter()
-                .copied()
-                .filter(|x| (x - dist.mean()).abs() <= dist.std_dev())
-                .count();
-            let percent = 100.0 * within as f64 / values.len() as f64;
-            println!(
-                "{:<8} {dist:.2}, {percent:.0}% within 1 sd",
-                column.name
-            );
-        }
-    } else {
-        for column in &columns {
-            if let Some(summary) = stats::summarize(&column.values) {
-                report::print_summary(&column.name, &summary);
-            }
-        }
+    let n = data.columns[0].len();
+    let y = Matrix::new(n, 1, data.columns[0].clone())?;
+    // cbind(1, ...) in R: the intercept's 1s, then the predictors
+    let mut design = vec![vec![1.0; n]];
+    for column in &data.columns[1..] {
+        design.push(column.clone());
     }
+    let x = Matrix::from_columns(&design)?;
+    let model = fit(&x, &y)?;
+
+    let boot = match args.boot {
+        Some(reps) => Some(boot_se(&x, &y, reps, args.seed)?),
+        None => None,
+    };
+    let mut row_names = vec![String::from("(Intercept)")];
+    for name in &args.predictors {
+        row_names.push(name.clone());
+    }
+    print_fit(&row_names, &model, boot.as_ref(), data.dropped);
     Ok(())
 }
 ```
 
-The output matches `lapply(aq, summary)` above, digit for digit and space for space.
+The coefficients, standard errors, and t values match `summary(lm())` above, digit for digit, as do the residual standard error, the R-squared values, and the F statistic.
 
-The function `read_columns()` stores each CSV column as a `Column` with a `Vec` of its own, the column-oriented layout that @sec-collections described. For each record, `columns.iter_mut().zip(record.iter())` pairs each column, borrowed mutably so that a value can be pushed onto it, with that record's field. Fields that are `NA` or empty become `None`, numbers become `Some`, and anything else stops the program with an error that names the column. A field that reads `NaN` parses as a number, though, so it would become `Some(NaN)` and make the column's mean `NaN`, where R's `summary()` counts it among the `NA's`.
+The program is a crate of its own, separate from the library. It reaches the library's items through paths that start with the library's name, such as `lmrs::ols::fit`, and it sees only what the library makes `pub`. Its arguments use one new `clap` setting: `value_delimiter = ','` splits `-p Temp,Wind` at the commas into a `Vec<String>`. The `--boot` argument is an `Option<usize>`, `None` unless given.
 
-Then `main()` chooses a report from the arguments. The pattern `if let Some(name) = &args.table` borrows the column name instead of moving it out of `args`, so `name` is a `&String`. The call `find()` returns the first column for which its closure is true, as an `Option`, the way `position()` returned an index in @sec-cli, and the closure compares `&c.name` with `name` so that both sides are references. With `--normal`, a column with fewer than two values is skipped, as `summarize()` skips one with none.
+The function `read_complete()` finds each column by its header, as @sec-cli did. For each record, `number()` turns the fields into `Option<f64>`s, and collecting those into an `Option<Vec<f64>>` gives `Some` with all the values, or `None` if any of them is missing: R's `na.omit()` for one row. It counts the rows with an `NA`, for the line `summary()` prints about deleted observations, and returns them with the columns as a `Complete`. Then `main()` puts the response first in `names`, so `data.columns[0]` is `y`, and `boot.as_ref()` turns the `Option<Vec<f64>>` into an `Option<&Vec<f64>>` that lends the bootstrap results to `print_fit()` (@sec-generics showed `as_ref()` on a box).
 
-Passing `--table Month` or `--normal` prints the other two reports:
-
-```{rust}
-#| label: rust-capstone-table
-#| cargo: rerun
-#| bin: rsummary
-#| echo: false
-#| args: [data/airquality.csv, --table, Month]
-// run again with --table Month
-```
+Asking for 2,000 bootstrap resamples adds a column:
 
 ```{rust}
-#| label: rust-capstone-normal
+#| label: rust-capstone-boot-run
 #| cargo: rerun
-#| bin: rsummary
+#| bin: lmrs
 #| echo: false
-#| args: [data/airquality.csv, --normal]
-// run again with --normal
+#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind", --boot, "2000"]
+// run again with --boot 2000
 ```
 
-The normal fits agree with `fits` from R. A normal distribution puts about 68% of its values within one standard deviation of the mean. A uniform distribution, the other half of the running class, puts $2/\sqrt{12}$, about 58%, there. The `Day` column, which runs evenly from 1 to 31, comes in at 59%, close to the uniform figure, while `Temp` and `Wind`, at 67% and 65%, are close to the normal one. The check is crude, though: `Ozone` is strongly skewed and still lands at 72%.
+The bootstrap standard errors differ from R's, because the generators differ, but they tell the same story. For `Wind`, the bootstrap gives 0.877 here and 0.891 in R, about a third more than the 0.663 from the formula, while for `Temp` it gives less than the formula's 0.250. A gap like that hints that the variance of the errors isn't constant, which the formula assumes.
 
-Asking for a column that doesn't exist ends with the error from `ok_or()` and a status of 1:
+A misspelled column ends with the error from `ok_or()` and a status of 1:
 
 ```{rust}
 #| label: rust-capstone-error
 #| cargo: rerun
-#| bin: rsummary
+#| bin: lmrs
 #| echo: false
 #| error: true
-#| args: [data/airquality.csv, --table, Ozne]
+#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wnd"]
 // run again with a misspelled column
 ```
 
+Naming the same predictor twice makes `crossprod(x)` singular, and `chol()` says so:
+
+```{rust}
+#| label: rust-capstone-collinear
+#| cargo: rerun
+#| bin: lmrs
+#| echo: false
+#| error: true
+#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Temp"]
+// run again with a repeated predictor
+```
+
+R's `lm()` handles that case differently: it drops the second copy from the fit and reports its coefficient as `NA`.
+
 ## Tests
 
-With `src/main.rs` in place, `cargo test` runs the tests in `src/stats.rs`:
+With `--lib`, `cargo test` runs the library's tests, which are all of the tests, since the binary has none:
 
 ```{rust}
 #| label: rust-capstone-test
 #| cargo: test
+#| cargo_args: [--lib]
 #| echo: false
 // test the project as it stands
 ```
 
-Test names include their module path, `stats::tests`, because the tests live in `src/stats.rs`. Running `cargo clippy` reports nothing for this crate. The code is formatted with `cargo fmt`, set to a 77-character line width so that it fits on a printed page.
+Test names include their module paths, such as `ols::tests`. Running `cargo clippy` reports nothing for this crate. The code is formatted with `cargo fmt`, set to a 77-character line width so that it fits on a printed page.
 
 ## When the Rust version is worth the extra code
 
-The R side of this chapter is a few lines, and the Rust side is a crate. For a one-off analysis, R is the better tool, and nothing here argues otherwise. The Rust version earns its length when the program has to run where R isn't installed, start instantly, or be used by people who will never read the code: it's one executable, its arguments are checked and documented by `clap`, and its errors name the problem. Those are reasons to write `rsummary`, not reasons to stop using `summary()`.
+R fits this model in one line, and faster: `lm()` hands the work to compiled QR code, and it handles factors, weights, missing values, and much more. Nothing here argues for replacing it. The Rust version is worth its length for what `lm()` can't give you: one executable that fits a model where R isn't installed, arguments that `clap` checks and documents, errors that name the problem, and a library whose functions are tested against R. @sec-extending-r takes the last of these further and calls the library from R itself.
 
-## Extending `rsummary`
+## Extending `lmrs`
 
-The tool handles numeric columns only, and it summarizes them one at a time. Here are a few directions to extend it, each using a chapter of the book:
+Here are a few directions to extend the tool, each using a chapter of the book:
 
-- Summarize text columns the way `summary()` summarizes a factor, with counts of each level, using the counting from @sec-collections.
-- Read large files without holding every row, by updating each column's count, mean, and variance as rows arrive with Welford's method from @sec-environments. Quantiles need all the values, or an approximation.
-- Summarize the columns in parallel with `rayon` (@sec-concurrency); `collect()` keeps them in order.
-- Print the side-by-side layout of `summary(aq)` instead of `lapply()`'s.
-
-The last chapter takes the crate in a different direction: it turns the statistics into functions that R itself can call (@sec-extending-r).
+- Add the p-values. They need the t distribution's CDF, which in turn needs the regularized incomplete beta function, and Rust's standard library has neither. A `StudentT` that implements the running class's `Distribution` trait, with a `cdf()` method, would be a natural home for one.
+- Accept factor predictors, with one column of 0s and 1s per level after the first, as `model.matrix()` builds them, using the counting from @sec-collections.
+- Report percentile bootstrap intervals as well as standard errors, by sorting each coefficient's refits and taking quantiles.
+- Fit by QR decomposition, as `lm()` does, for predictors that are nearly collinear.
 
 ## Summary
 
 | R | Rust |
 |---------------------------|---------------------------|
-| `x[!is.na(x)]` | `x.iter().flatten().copied().collect()` |
-| `sort(x)` for doubles | `v.sort_by(f64::total_cmp)` |
-| `quantile(x, p)`, type 7 | Interpolation at position `(n - 1) * p` |
-| `sd()` of one value is `NA` | `sd()` returns `NaN` for fewer than two values |
+| `matrix(x, nrow = 2)` | `Matrix::new(2, ncol, x)?`, which returns an error instead of recycling |
+| `m[i, j]` | `m[(i - 1, j - 1)]`, through the `Index` trait |
+| `m %*% b`, `t(m)`, `crossprod(m)` | `m.matmul(&b)?`, `m.transpose()`, `m.crossprod(&m)?` |
+| `chol(a)`, `solve(a, b)` | `chol(&a)?`, `solve(&a, &b)?` |
+| `na.omit()` for one row | `collect()` into `Option<Vec<f64>>` |
+| `coef(summary(lm(...)))` | `fit(&x, &y)?` |
+| `replicate()` over resampled rows | `rows()` and `fit()` on four `rayon` tasks |
+| `print(m)` | `impl Display for Matrix` |
 | `sprintf("%.*f", places, x)` | `format!("{x:.places$}")` |
-| `c(a, b)` to go through both | `a.iter().chain(b)` |
-| An `if` inside a `switch()` branch | A match guard, `Some(x) if x == y =>` |
-| `summary()` and `table()` at the console | `rsummary`, a single executable |
+| A package and a script that uses it | A library crate and a binary in one Cargo package |

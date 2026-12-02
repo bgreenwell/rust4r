@@ -21,11 +21,16 @@
 #   pinned there are available. `#| args: [a, b]` runs the program with those
 #   command-line arguments, from the chapter's directory. `#| bin: name`
 #   runs it under that name, which programs such as clap print in messages.
-# * `#| write: src/stats.rs` adds a file to that project instead of running
+# * `#| write: src/matrix.rs` adds a file to that project instead of running
 #   anything, for the module chunks before a src/main.rs chunk. Written files
 #   last until the end of the chapter.
+# * `#| lib: lmrs` names the library crate of a project that has a
+#   src/lib.rs, so src/main.rs can `use lmrs::...`. Set it for a whole chapter
+#   with knitr::opts_chunk$set(lib = "lmrs") in the setup chunk.
 # * `#| cargo: test` runs the tests in the chunk, one at a time so the order
 #   is stable, and `#| cargo: clippy` runs the linter, with warnings shown.
+#   `#| cargo_args: [--lib]` passes arguments to `cargo test` itself, here to
+#   run only the library's tests.
 #   `#| lints: ["-D clippy::unwrap_used"]` sets lint levels for a clippy
 #   chunk, as a [lints] table in Cargo.toml would.
 # * `#| cargo: rerun` runs the program from the previous `cargo: true` chunk
@@ -57,7 +62,7 @@ knitr::knit_engines$set(rust = function(options) {
   code[hidden] <- sub("^# ?", "", code[hidden])
 
   if (!is.null(options$write)) {
-    cargo_write(options$write, code)
+    cargo_write(options$write, code, options$lib)
     return(knitr::engine_output(options, shown, ""))
   }
   if (!is.null(options$save)) {
@@ -152,8 +157,20 @@ cargo_reset <- local({
   }
 })
 
-cargo_write <- function(path, code) {
+# Add a [lib] table naming the library crate, rewriting Cargo.toml only when
+# it changes. The next chapter's reset restores the template, since its md5
+# differs.
+cargo_lib <- function(name) {
+  if (is.null(name)) return(invisible())
+  file <- file.path(cargo_project, "Cargo.toml")
+  wanted <- c(readLines(file.path(cargo_template, "Cargo.toml")), "",
+              "[lib]", paste0('name = "', name, '"'))
+  if (!identical(readLines(file), wanted)) writeLines(wanted, file)
+}
+
+cargo_write <- function(path, code, lib = NULL) {
   cargo_reset()
+  cargo_lib(lib)
   file <- file.path(cargo_project, path)
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
   writeLines(code, file)
@@ -183,12 +200,14 @@ cargo_command <- function(args, clippy = FALSE, program_args = character()) {
 
 cargo_run <- function(code, options) {
   cargo_reset()
+  cargo_lib(options$lib)
   mode <- if (isTRUE(options$cargo)) "run" else options$cargo
   if (mode == "rerun") return(cargo_exec(options$args, options$bin))
   if (length(code)) writeLines(code, file.path(cargo_project, "src", "main.rs"))
 
   if (mode == "test") {
-    out <- cargo_command("test", program_args = "--test-threads=1")
+    out <- cargo_command(c("test", unlist(options$cargo_args)),
+                         program_args = "--test-threads=1")
     status <- attr(out, "status")
     # Drop Cargo's progress lines, which include local paths, and the run time
     out <- out[!grepl("^ +(Compiling|Finished|Running) ", out) &
@@ -206,7 +225,7 @@ cargo_run <- function(code, options) {
     out <- cargo_command(c("clippy", "--quiet"), clippy = TRUE,
                          program_args = lints)
     status <- attr(out, "status")
-    out <- out[!grepl("^warning: `example` \\(bin", out) &
+    out <- out[!grepl("^warning: `example` \\((bin|lib)", out) &
                !startsWith(out, "error: could not compile `example`")]
     attr(out, "status") <- status
     return(out)

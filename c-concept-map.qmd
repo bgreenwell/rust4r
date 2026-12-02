@@ -112,8 +112,10 @@ Every chapter from @sec-setup on ends with a summary table. This appendix collec
 | `parallel::mclapply()` | `thread::spawn()`, `thread::scope()`, or `rayon` | [-@sec-concurrency] |
 | `set.seed()` in each parallel task | A seeded generator per task, from `rand` | [-@sec-concurrency] |
 | `unlist()` on a list of vectors | `.concat()` | [-@sec-concurrency] |
-| `x[!is.na(x)]` | `v.iter().flatten().copied()`, then `.collect()` | [-@sec-capstone] |
-| `sort(x)` for doubles | `v.sort_by(f64::total_cmp)` | [-@sec-capstone] |
+| `matrix(x, nrow)` and `m[i, j]` | A column-major `Matrix` with `Index`: `m[(i - 1, j - 1)]` | [-@sec-capstone] |
+| `%*%`, `crossprod()`, `chol()`, `solve()` | Methods and functions that return a `Result` | [-@sec-capstone] |
+| `na.omit()` for one row | `collect()` into `Option<Vec<f64>>` | [-@sec-capstone] |
+| A package and a script that uses it | A library crate and a binary in one Cargo package | [-@sec-capstone] |
 
 ## Extending R with Rust
 

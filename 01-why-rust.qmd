@@ -16,7 +16,7 @@ Most of R's speed comes from vectorized functions such as `sum()`, `cumsum()`, a
 
 ### Programs that run without R
 
-A Rust program compiles to an executable file for one platform: an operating system and a kind of processor. You can give it to a colleague on the same platform who has never installed R, or run it on a server where R isn't available. Part V builds one, `rsummary`, a command-line tool that reads a CSV file and prints output in the style of `summary()` (@sec-capstone).
+A Rust program compiles to an executable file for one platform: an operating system and a kind of processor. You can give it to a colleague on the same platform who has never installed R, or run it on a server where R isn't available. Part V builds one, `lmrs`, a command-line tool that fits a linear regression to a CSV file and prints output in the style of `summary(lm())` (@sec-capstone).
 
 ### Bugs caught before the program runs
 
@@ -95,7 +95,7 @@ The parts build on each other:
 - **Part II** maps R's object systems (S3, S4, and S7) onto structs, traits, and enums. It's the core of the book.
 - **Part III** covers memory: copy-on-modify versus ownership, borrowing, and cleanup.
 - **Part IV** covers functional programming: iterators, closures, errors, and macros.
-- **Part V** builds complete programs, ending with the `rsummary` tool.
+- **Part V** builds complete programs, ending with the `lmrs` tool.
 - **The last chapter** calls Rust from R.
 
 If you write scripts and analyses, read the main text and skip the boxes marked "Package developer notes". If you write packages, those boxes and @sec-extending-r are for you. The preface describes the other boxes and the conventions for code.

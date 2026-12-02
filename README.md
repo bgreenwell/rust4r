@@ -12,7 +12,7 @@ Read it online at <https://bgreenwell.github.io/rust4r/>, or download the [PDF](
 - **Part II:** S3, S4, and S7 next to structs, traits, generics, and enums, built around one running example, a probability distribution.
 - **Part III:** copy-on-modify and ownership, borrowing, environments, and cleanup with `Drop`.
 - **Part IV:** the apply family and iterators, closures, errors, and macros.
-- **Part V:** collections, files, crates, command-line programs, and concurrency, ending with `rsummary`, a tool that reproduces `summary()` and `table()`.
+- **Part V:** collections, files, crates, command-line programs, and concurrency, ending with `lmrs`, a matrix library and a tool that fits linear models as `lm()` does.
 - **Chapter 30:** calling Rust from R, by hand with `.Call()` and with extendr.
 
 ## Building the book

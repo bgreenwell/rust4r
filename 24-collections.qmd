@@ -229,7 +229,7 @@ fn main() {
 The struct does the work of the data frame's column types, and `Option<f64>` marks the one column that can be missing. Selecting rows is `filter()`, and selecting a column is `map()`. For `Option` values, `filter_map()` combines the two: it keeps the `Some` values, unwrapped, and drops the `None`s, as `na.rm = TRUE` drops `NA`s. Unlike `na.rm = TRUE`, it keeps a `Some(f64::NAN)`; @sec-missingness showed how to skip those too.
 
 ::: {.callout-warning title="Where the analogy breaks"}
-A data frame stores its columns separately: `days$temp` is a whole numeric vector, ready for vectorized functions. A vector of structs stores rows, so a column has to be gathered from every row, as `map(|d| d.temp)` did. Rust programs that work column by column can store each column as its own `Vec` instead, which is how the capstone in @sec-capstone stores the columns it summarizes. For large tables, crates such as Polars provide real data frames.
+A data frame stores its columns separately: `days$temp` is a whole numeric vector, ready for vectorized functions. A vector of structs stores rows, so a column has to be gathered from every row, as `map(|d| d.temp)` did. Rust programs that work column by column can store each column as its own `Vec` instead, which is how the capstone in @sec-capstone reads the columns of a model before joining them, end to end, into a matrix. For large tables, crates such as Polars provide real data frames.
 :::
 
 ## Summary

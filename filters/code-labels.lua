@@ -80,6 +80,26 @@ function Div(div)
   end
   div.content = blocks
 
+  -- A chunk that shows only its output (echo: false), such as a rerun of a
+  -- program: keep a short output in one piece, and record its lines so a
+  -- lead-in moves with it, as for a chunk with code
+  if latex and not code then
+    local lines = 0
+    for _, block in ipairs(blocks) do
+      local out = text_output(block)
+      if out then
+        local _, newlines = out.text:gsub("\n", "")
+        lines = lines + newlines + 2
+      end
+    end
+    if lines > 0 and lines <= MAX_KEEP then
+      div.content:insert(1, pandoc.RawBlock("latex",
+        string.format("\\needspace{%d\\baselineskip}", lines)))
+      div.attributes["keep-lines"] = tostring(lines)
+    end
+    return div
+  end
+
   local name = div.attributes.filename
   if latex and code and name then
     div.attributes.filename = nil

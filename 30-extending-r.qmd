@@ -28,7 +28,7 @@ capstone_file <- function(path) {
 }
 ```
 
-R packages have long called compiled code, mostly C, C++, and Fortran. The interface they use, `.Call()`, doesn't care which language compiled a function, as long as the function follows C's conventions. Rust functions can follow them. This chapter connects R and Rust twice. The first time is by hand, with base R and `rustc`, to show what crosses the boundary: R's vectors, missing values, strings, and errors. The second uses extendr [@extendr2024], a Rust crate that writes that code for you, and **rextendr** [@rextendr], its R package, to turn the capstone's statistics into an R package. R's side of the boundary is described in *Writing R Extensions* [@r-exts, chap. 5], and Rust's in "Unsafe Rust" [@rustbook, sec. 20.1].
+R packages have long called compiled code, mostly C, C++, and Fortran. The interface they use, `.Call()`, doesn't care which language compiled a function, as long as the function follows C's conventions. Rust functions can follow them. This chapter connects R and Rust twice. The first time is by hand, with base R and `rustc`, to show what crosses the boundary: R's vectors, missing values, strings, and errors. The second uses extendr [@extendr2024], a Rust crate that writes that code for you, and **rextendr** [@rextendr], its R package, to turn the capstone's least squares into an R package. R's side of the boundary is described in *Writing R Extensions* [@r-exts, chap. 5], and Rust's in "Unsafe Rust" [@rustbook, sec. 20.1].
 
 ::: {.callout-note title="Packages from CRAN"}
 The second half of this chapter uses three CRAN packages: **rextendr**, plus **usethis** [@usethis] and **devtools** [@devtools], the usual tools for building packages. Install them with `install.packages(c("rextendr", "usethis", "devtools"))`. The examples use **rextendr** 0.5.0 and version 0.9.0 of the `extendr-api` crate.
@@ -310,7 +310,7 @@ The `profile = "release"` argument matters. By default, `rust_function()` builds
 
 ## The capstone as an R package
 
-The helper `rust_function()` is for experiments. A package keeps its Rust code in a crate inside the package, built by R's usual tools when the package is installed. This section wraps the capstone's statistics (@sec-capstone) in a package, also named `rsummary`, that computes `summary()` in Rust.
+The helper `rust_function()` is for experiments. A package keeps its Rust code in a crate inside the package, built by R's usual tools when the package is installed. This section wraps the capstone's least squares (@sec-capstone) in a package, also named `lmrs`, whose function `lmrs()` fits a linear model in Rust.
 
 ### Setting up
 
@@ -320,8 +320,8 @@ The **usethis** package creates an empty package, and `rextendr::use_extendr()` 
 #| label: r-package-create
 #| message: false
 #| results: hide
-usethis::create_package("rsummary", open = FALSE)
-rextendr::use_extendr("rsummary")
+usethis::create_package("lmrs", open = FALSE)
+rextendr::use_extendr("lmrs")
 ```
 
 The files that matter are these:
@@ -340,11 +340,11 @@ The crate is a library, not a program. Its manifest asks for a static library, w
 ```{cat}
 #| label: toml-package
 #| engine.opts:
-#|   file: rsummary/src/rust/Cargo.toml
+#|   file: lmrs/src/rust/Cargo.toml
 #|   lang: toml
-#| filename: rsummary/src/rust/Cargo.toml
+#| filename: lmrs/src/rust/Cargo.toml
 [package]
-name = 'rsummary'
+name = 'lmrs'
 publish = false
 version = '0.1.0'
 edition = '2021'
@@ -352,7 +352,7 @@ rust-version = '1.65'
 
 [lib]
 crate-type = [ 'rlib', 'staticlib' ]
-name = 'rsummary'
+name = 'lmrs'
 
 [[bin]]
 name = 'document'
@@ -370,107 +370,96 @@ The crate uses the 2021 edition, `use_extendr()`'s default; nothing in this chap
 
 ### The Rust side
 
-The capstone's `src/stats.rs` and `src/distributions.rs` go into `src/rust/src/` unchanged.
+The capstone's `src/matrix.rs`, `src/solve.rs`, and `src/ols.rs` go into `src/rust/src/` unchanged. They use only the standard library, so the package needs no crate besides extendr. The rest of the capstone stays behind: the bootstrap needs `rand` and `rayon`, and R prints results itself.
 
 ```{r}
 #| label: r-package-copy
 #| include: false
-for (f in c("src/stats.rs", "src/distributions.rs")) {
-  writeLines(capstone_file(f), file.path("rsummary/src/rust", f))
+for (f in c("src/matrix.rs", "src/solve.rs", "src/ols.rs")) {
+  writeLines(capstone_file(f), file.path("lmrs/src/rust", f))
 }
 ```
 
-The file `lib.rs` replaces the example function with two of its own:
+The file `lib.rs` replaces the example function with one of its own:
 
 ```{rust}
 #| label: rust-package-lib
-#| save: rsummary/src/rust/src/lib.rs
+#| save: lmrs/src/rust/src/lib.rs
 use extendr_api::prelude::*;
 
-mod distributions;
-mod stats;
+mod matrix;
+mod ols;
+mod solve;
 
-use distributions::{Distribution, Normal};
+use matrix::{Matrix, MatrixError};
 
-// R's NA arrives as a NaN, and summary() counts every NaN as missing
-fn to_column(x: &[f64]) -> Vec<Option<f64>> {
-    x.iter()
-        .map(|v| if v.is_nan() { None } else { Some(*v) })
-        .collect()
+// A MatrixError reaches R as an R error with the same message
+fn to_r(e: MatrixError) -> Error {
+    Error::Other(e.to_string())
 }
 
-/// The numbers summary() reports for a double vector.
+/// The estimates and standard errors of a least-squares fit.
 /// @noRd
 #[extendr]
-fn summary_values(x: &[f64]) -> Result<Robj, Error> {
-    let s = stats::summarize(&to_column(x))
-        .ok_or(Error::Other("every value is missing".to_string()))?;
-    let mut values = vec![s.min, s.q1, s.median, s.mean, s.q3, s.max];
-    let mut names =
-        vec!["Min.", "1st Qu.", "Median", "Mean", "3rd Qu.", "Max."];
-    if s.missing > 0 {
-        values.push(s.missing as f64);
-        names.push("NA's");
-    }
-    let mut out = Robj::from(values);
-    out.set_names(names)?;
-    Ok(out)
-}
-
-/// The mean and standard deviation of a normal fitted to a double vector.
-/// @noRd
-#[extendr]
-fn normal_values(x: &[f64]) -> Result<Robj, Error> {
-    let values: Vec<f64> = to_column(x).into_iter().flatten().collect();
-    let normal = Normal::new(stats::mean(&values), stats::sd(&values))
-        .map_err(Error::Other)?;
-    let mut out = Robj::from(vec![normal.mean(), normal.std_dev()]);
-    out.set_names(["mean", "sd"])?;
-    Ok(out)
+fn fit_values(x: RMatrix<f64>, y: &[f64]) -> Result<RMatrix<f64>, Error> {
+    // R stores a matrix column by column, as Matrix does, so one copy of
+    // its data is all the conversion takes
+    let x = Matrix::new(x.nrows(), x.ncols(), x.data().to_vec())
+        .map_err(to_r)?;
+    let y = Matrix::new(y.len(), 1, y.to_vec()).map_err(to_r)?;
+    let fit = ols::fit(&x, &y).map_err(to_r)?;
+    // cbind(estimates, standard errors)
+    let table = RMatrix::new_matrix(fit.coef.len(), 2, |i, j| {
+        if j == 0 {
+            fit.coef[i]
+        } else {
+            fit.se[i]
+        }
+    });
+    Ok(table)
 }
 
 extendr_module! {
-    mod rsummary;
-    fn summary_values;
-    fn normal_values;
+    mod lmrs;
+    fn fit_values;
 }
 ```
 
 The capstone's functions do the work; `lib.rs` converts between R's types and theirs:
 
-- `to_column()` turns R's doubles into the capstone's `Option<f64>` column, with `None` for every `NaN`, `NA` included.
-- `Robj` is extendr's type for any R object. `Robj::from()` converts a vector of numbers into an R double vector, and `set_names()` adds names, which turns the result into a named vector.
-- `Error` is extendr's error type, and `Error::Other` holds a message. `ok_or()` (@sec-cli) turns the `None` that `summarize()` returns for a column with no values into one, `map_err()` (@sec-errors) does the same for the `String` error from `Normal::new()`, and `?` returns either one to R as an error.
+- `RMatrix<f64>` is extendr's type for an R double matrix. Its `data()` returns the numbers as a slice, column by column, the order in which a `Matrix` keeps them, so `to_vec()`, which copies a slice into a new `Vec`, is the whole conversion. A matrix type that stored rows would have to rearrange every number.
+- `Error` is extendr's error type, and `Error::Other` holds a message. The function `to_r()` turns a `MatrixError` into one, keeping its message, `map_err()` (@sec-errors) applies it, and `?` returns any of the capstone's errors to R as an R error.
+- `RMatrix::new_matrix()` builds the R matrix that `fit_values()` returns, calling its closure with the row and column of each entry.
 - `extendr_module!` lists the functions to register with R.
-- The `///` comments become roxygen comments on the generated R functions in `R/extendr-wrappers.R`. These two are internal, so `@noRd` keeps them out of the help pages; the R functions that call them carry the package's documentation.
+- The `///` comments become roxygen comments on the generated R functions in `R/extendr-wrappers.R`. This one is internal, so `@noRd` keeps it out of the help pages; the R function that calls it carries the package's documentation.
 
-Cargo warns that `table()` in `stats.rs` is never used, since the package doesn't need it. The warning is harmless.
+Cargo warns that `from_columns()`, `rows()`, and `transpose()` are never used, and that five of the fields of `Fit` are never read, since the package doesn't need them. The warnings are harmless.
 
 ### The R side
 
-On the Rust side, `summary_values()` accepts only doubles, and `airquality`'s integer columns would be refused. Rather than teach Rust about every type R might pass, the package puts a small R function in front of each Rust one. The R function handles R's conventions, here converting integers with `as.double()` and giving the result `summary()`'s class so that it prints the same way. Rust then receives exactly the type it expects:
+On the Rust side, `fit_values()` takes a double matrix and a double vector with no missing values, and it knows nothing about formulas. R knows all about them, so the package puts a small R function in front of the Rust one. The function `model.frame()` evaluates the formula on the data and drops the rows with an `NA`, `model.matrix()` builds the design matrix, with the intercept's 1s and a column for each level of a factor, and `model.response()` extracts the response, which `as.double()` converts from the integers in `airquality`.
+
+With that function in front, Rust receives exactly the types it expects:
 
 ```{cat}
 #| label: r-package-wrappers
 #| engine.opts:
-#|   file: rsummary/R/rsummary.R
+#|   file: lmrs/R/lmrs.R
 #|   lang: r
-#| filename: rsummary/R/rsummary.R
-#' Summarize a numeric vector in Rust
+#| filename: lmrs/R/lmrs.R
+#' Fit a linear model in Rust
 #'
-#' @param x A numeric vector.
+#' @param formula A model formula, as for lm().
+#' @param data A data frame.
+#' @return The estimates and standard errors, as in coef(summary(lm())).
 #' @export
-rsummary <- function(x) {
-  structure(summary_values(as.double(x)),
-            class = c("summaryDefault", "table"))
-}
-
-#' Fit a normal distribution in Rust
-#'
-#' @param x A numeric vector.
-#' @export
-fit_normal <- function(x) {
-  normal_values(as.double(x))
+lmrs <- function(formula, data) {
+  frame <- model.frame(formula, data)
+  x <- model.matrix(formula, frame)
+  y <- as.double(model.response(frame))
+  table <- fit_values(x, y)
+  dimnames(table) <- list(colnames(x), c("Estimate", "Std. Error"))
+  table
 }
 ```
 
@@ -484,32 +473,39 @@ Calling `devtools::document()` builds the crate, writes `R/extendr-wrappers.R`, 
 #| label: r-package-build
 #| message: false
 #| results: hide
-devtools::document("rsummary")
-devtools::load_all("rsummary")
+devtools::document("lmrs")
+devtools::load_all("lmrs")
 ```
 
-Rust now computes `summary()`:
+Rust now fits linear models, from a formula that R interprets:
 
 ```{r}
 #| label: r-package-use
 aq <- airquality
-rsummary(aq$Ozone)
-summary(aq$Ozone)
-all.equal(lapply(aq, rsummary), lapply(aq, summary))
-identical(lapply(aq, rsummary), lapply(aq, summary))
-rsummary(aq$Wind)[["Mean"]] - mean(aq$Wind)
+lmrs(Ozone ~ Temp + Wind, aq)
+fit <- coef(summary(lm(Ozone ~ Temp + Wind, aq)))[, 1:2]
+all.equal(lmrs(Ozone ~ Temp + Wind, aq), fit)
+identical(lmrs(Ozone ~ Temp + Wind, aq), fit)
+max(abs(lmrs(Ozone ~ Temp + Wind, aq) - fit))
 ```
 
-The two agree to within floating-point rounding, but not bit for bit. Of the 38 numbers, one differs: the mean of `Wind`, the only double column. R's `mean()` of a double vector makes a second pass over the data that corrects the rounding error of the first, and the capstone's `mean()` doesn't. The two also differ when every value is missing: `summary()` returns `NA`s, while `rsummary()` raises the "every value is missing" error from `summary_values()`.
+The two agree to within floating-point rounding, but not bit for bit. They reach the same fit by different routes, `lm()` through a QR decomposition of the design matrix and `lmrs()` through the Cholesky factor of `crossprod(x)`, so their rounding errors differ.
 
-The running class made the trip as well. Here `fit_normal()` builds a `Normal` with the validating `new()` from @sec-s4, and the constructor's error message reaches R as an R error, from `normal_values()`, the function `fit_normal()` calls:
+Because R builds the design matrix, `lmrs()` accepts whatever `model.matrix()` does, factors included, which the capstone's command-line tool doesn't:
 
 ```{r}
-#| label: r-package-normal
+#| label: r-package-factor
+all.equal(lmrs(Ozone ~ Temp + factor(Month), aq),
+          coef(summary(lm(Ozone ~ Temp + factor(Month), aq)))[, 1:2])
+```
+
+The capstone's errors make the trip too. A predictor given twice makes `crossprod(x)` singular. Where `lm()` reports `NA` for the second copy, `lmrs()` stops with the message from `chol()`, raised in `fit_values()`, the function `lmrs()` calls:
+
+```{r}
+#| label: r-package-error
 #| error: true
-fit_normal(aq$Temp)
-c(mean = mean(aq$Temp), sd = sd(aq$Temp))
-fit_normal(c(5, 5, 5))
+coef(lm(Ozone ~ Temp + I(Temp), aq))
+lmrs(Ozone ~ Temp + I(Temp), aq)
 ```
 
 ## Before CRAN
@@ -538,6 +534,7 @@ From there, a package with Rust inside goes through `R CMD check` and release li
 | `dyn.load()` | `rustc --crate-type=cdylib`, or a crate in `src/rust/` |
 | C wrappers written by hand | `#[extendr]`, `extendr_module!`, and `Robj` |
 | Coercing arguments in C | `as.double()` in an R function in front of the Rust one |
+| A formula and `model.matrix()` | An `RMatrix<f64>`, copied into the capstone's `Matrix` |
 | A compiled objective for `optim()` | An extendr function, built with `profile = "release"` |
 
 ## Further reading

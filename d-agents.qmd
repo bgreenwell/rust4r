@@ -137,19 +137,19 @@ An instruction file is a Markdown file in the project that the agent reads at th
 
 Claude Code's documentation says it treats these files "as context, not enforced configuration" [@claude-code-memory], so a rule that matters belongs in a lint or a test as well. What the file does well is tell the agent how the project works: the commands that build and check it, the versions it depends on, and the conventions no tool checks.
 
-This one is for the `rsummary` tool from @sec-capstone:
+This one is for the `lmrs` tool from @sec-capstone:
 
 ```{.markdown filename="AGENTS.md"}
-# rsummary
+# lmrs
 
-A command-line tool that prints `summary()`-style statistics for the
-columns of a CSV file. The statistics are in `src/stats.rs`, the
-distributions in `src/distributions.rs`, and argument parsing in
-`src/main.rs`.
+A library for matrices and least squares, with a command-line tool
+that fits a linear model to a CSV file. The matrix type is in
+`src/matrix.rs`, `chol()` and `solve()` in `src/solve.rs`, the fit in
+`src/ols.rs`, and argument parsing in `src/main.rs`.
 
 ## Commands
 
-- Run: `cargo run -- data/airquality.csv`
+- Run: `cargo run -- data/airquality.csv -r Ozone -p Temp,Wind`
 - Check: `cargo clippy --all-targets -- -D warnings`; must be clean
 - Format: `cargo fmt`; `rustfmt.toml` sets `max_width = 77`
 - Test: `cargo test`
@@ -163,8 +163,9 @@ Run the check and the tests after every change, and show their output.
 - No `unwrap()` or `expect()` outside tests. Return a `Result` and
   use `?`.
 - No `unsafe`, and no `#[allow]` without asking.
-- Every function in `src/stats.rs` must match R. Its tests use values
-  computed in R, with the R call in a comment.
+- Every function in `src/matrix.rs`, `src/solve.rs`, and `src/ols.rs`
+  must match R. Their tests use values computed in R, with the R call
+  in a comment.
 ```
 
 The commands come first because the agent uses them most. With the `[lints]` table above in `Cargo.toml`, the rules on `unwrap()` and `unsafe` repeat what the lints enforce, which tells the agent the reason before its build fails. The last rule is one no tool can check.
@@ -187,8 +188,8 @@ An R package with Rust inside, like the one in @sec-extending-r, needs R command
 
 - Functions that R calls are marked `#[extendr]` in
   `src/rust/src/lib.rs` and listed in `extendr_module!`.
-- Keep `src/rust/src/stats.rs` free of extendr types, so `cargo test`
-  can test it without starting R.
+- Keep the capstone's modules in `src/rust/src/` free of extendr
+  types, so `cargo test` can test them without starting R.
 - `extendr-api` is pinned to `=0.9.0` in `src/rust/Cargo.toml`.
 ```
 :::
@@ -222,7 +223,7 @@ A second skill could review a module against a checklist, such as the list of th
 
 ## Using R as the reference {#sec-agents-oracle}
 
-When the task is to port R code, the R function is the best specification you have, because you can run it. Give the agent the R function, ask for the Rust signature before the body, and ask for tests whose expected values come from R. R then serves as the *test oracle*, the source of the right answers, as `quantile()` did for the tests in @sec-capstone. It's the procedure the skill above writes down.
+When the task is to port R code, the R function is the best specification you have, because you can run it. Give the agent the R function, ask for the Rust signature before the body, and ask for tests whose expected values come from R. R then serves as the *test oracle*, the source of the right answers, as `chol()` and `solve()` did for the tests in @sec-capstone. It's the procedure the skill above writes down.
 
 R's `mad()` shows why. It computes the median absolute deviation, a measure of spread that an outlier barely moves:
 
@@ -232,7 +233,7 @@ mad(c(1, 2, 3, 4, 100))
 mad(c(1, 3, 5, 7))
 ```
 
-Suppose an agent ports it from its name, as the median of the absolute deviations from the median, and adds a test that uses R's values. Its `median()` sorts a copy of the values, which `to_vec()` makes from the slice, so the caller's values stay as they were:
+Suppose an agent ports it from its name, as the median of the absolute deviations from the median, and adds a test that uses R's values. Its `median()` sorts a copy of the values, which `to_vec()` makes from the slice, so the caller's values stay as they were. Plain `sort()` doesn't compile for `f64`, for the same reason `max()` didn't in @sec-iterators: `NaN` has no place in the usual order. The function `f64::total_cmp` is a complete order that places `NaN` beyond the infinities, and `sort_by()` takes it as a function, as `map(f64::sqrt)` did in @sec-closures:
 
 ```{rust}
 #| label: rust-agents-mad-unscaled
@@ -319,7 +320,7 @@ fn mad(values: &[f64]) -> f64 {
 
 Each expected value came from R, so a passing test means the Rust function agrees with R on those inputs, which says more than compiling does. The test can check exact equality because the medians here are 1 and 2, so the products are exact; for other values, compare within a small tolerance, as R's `all.equal()` does. The second input has an even number of values, where the median averages the two middle ones, a case that's easy to get wrong.
 
-Passing says nothing about inputs the test leaves out. Given an empty slice, this `mad()` panics, and given `[1.0, f64::NAN, 3.0]` it returns 2.9652, while R returns `NA` for both. Those are the edge cases the skill above asks for first, and a full port needs a decision about each, such as returning `NaN` the way the capstone's `sd()` does (@sec-capstone).
+Passing says nothing about inputs the test leaves out. Given an empty slice, this `mad()` panics, and given `[1.0, f64::NAN, 3.0]` it returns 2.9652, while R returns `NA` for both. Those are the edge cases the skill above asks for first, and a full port needs a decision about each, such as returning an error, the way the capstone's `chol()` does for a matrix it can't factor (@sec-capstone).
 
 @sec-extending-r goes one step further: once the Rust code is inside an R package, R can call it directly and compare its results with R's own.
 

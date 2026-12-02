@@ -340,7 +340,7 @@ fn main() {
 }
 ```
 
-Part V builds on this program. @sec-crates moves the trait and `Normal` into a module file of their own, `src/distributions.rs`, and @sec-capstone makes `Display` honor a precision such as `{:.2}`. @sec-extending-r compiles that file into an R package and fits a `Normal` to R data with it.
+Part V builds on this program. @sec-crates moves the trait and `Normal` into a module file of their own, `src/distributions.rs`, and draws random numbers from `Normal` with the `rand` crate. @sec-capstone uses those draws to simulate a regression with known coefficients, in a test of its least-squares fit.
 
 ## Side by side
 
