@@ -28,10 +28,10 @@ capstone_file <- function(path) {
 }
 ```
 
-R packages have long called compiled code, mostly C, C++, and Fortran. The interface they use, `.Call()`, doesn't care which language compiled a function, as long as the function follows C's conventions. Rust functions can follow them. This chapter connects R and Rust twice. The first time is by hand, with base R and `rustc`, to show what crosses the boundary: R's vectors, missing values, strings, and errors. The second uses extendr [@extendr2024], a Rust crate that writes that code for you, and rextendr [@rextendr], its R package, to turn the capstone's statistics into an R package. R's side of the boundary is described in *Writing R Extensions* [@r-exts, chap. 5], and Rust's in "Unsafe Rust" [@rustbook, sec. 20.1].
+R packages have long called compiled code, mostly C, C++, and Fortran. The interface they use, `.Call()`, doesn't care which language compiled a function, as long as the function follows C's conventions. Rust functions can follow them. This chapter connects R and Rust twice. The first time is by hand, with base R and `rustc`, to show what crosses the boundary: R's vectors, missing values, strings, and errors. The second uses extendr [@extendr2024], a Rust crate that writes that code for you, and **rextendr** [@rextendr], its R package, to turn the capstone's statistics into an R package. R's side of the boundary is described in *Writing R Extensions* [@r-exts, chap. 5], and Rust's in "Unsafe Rust" [@rustbook, sec. 20.1].
 
 ::: {.callout-note title="Packages from CRAN"}
-The second half of this chapter uses three CRAN packages: rextendr, plus usethis [@usethis] and devtools [@devtools], the usual tools for building packages. Install them with `install.packages(c("rextendr", "usethis", "devtools"))`. The examples use rextendr 0.5.0 and version 0.9.0 of the extendr-api crate.
+The second half of this chapter uses three CRAN packages: **rextendr**, plus **usethis** [@usethis] and **devtools** [@devtools], the usual tools for building packages. Install them with `install.packages(c("rextendr", "usethis", "devtools"))`. The examples use **rextendr** 0.5.0 and version 0.9.0 of the `extendr-api` crate.
 :::
 
 ## How R calls compiled code
@@ -220,7 +220,7 @@ None of these rules are new to C programmers who write R packages. Protecting ob
 
 ## extendr
 
-Writing every function this way means repeating the same declarations, conversions, and checks. extendr writes them once. Its `#[extendr]` attribute generates the `extern "C"` wrapper for an ordinary Rust function: the wrapper converts the arguments from R objects, catches panics, and turns the result into an R object, or the error into an R error. rextendr's `rust_function()` compiles one such function and defines an R function that calls it:
+Writing every function this way means repeating the same declarations, conversions, and checks. extendr writes them once. Its `#[extendr]` attribute generates the `extern "C"` wrapper for an ordinary Rust function: the wrapper converts the arguments from R objects, catches panics, and turns the result into an R object, or the error into an R error. **rextendr**'s `rust_function()` compiles one such function and defines an R function that calls it:
 
 ```{r}
 #| label: r-extendr-function
@@ -231,7 +231,7 @@ rextendr::rust_function("fn rmean(x: &[f64]) -> f64 {
 rmean(c(1, 2, 3, 4))
 ```
 
-The Rust code is the body of `rust_mean()` without any of the boundary code. Behind the scenes, `rust_function()` creates a temporary Cargo project that depends on extendr-api, builds it, loads the library, and writes the R function `rmean()`, which calls it with `.Call()`. The first call compiles extendr, downloading it first if Cargo hasn't already, so it takes a while; later calls in the same session reuse the build.
+The Rust code is the body of `rust_mean()` without any of the boundary code. Behind the scenes, `rust_function()` creates a temporary Cargo project that depends on `extendr-api`, builds it, loads the library, and writes the R function `rmean()`, which calls it with `.Call()`. The first call compiles extendr, downloading it first if Cargo hasn't already, so it takes a while; later calls in the same session reuse the build.
 
 The argument types decide the conversions, and the conversions check their input:
 
@@ -258,7 +258,7 @@ first(numeric())
 first(c(7, 8))
 ```
 
-A few of the conversions, checked with extendr-api 0.9.0:
+A few of the conversions, checked with `extendr-api` 0.9.0:
 
 | R argument | Rust parameter | Notes |
 |--------------------|------------------|---------------------------|
@@ -314,7 +314,7 @@ The helper `rust_function()` is for experiments. A package keeps its Rust code i
 
 ### Setting up
 
-The usethis package creates an empty package, and `rextendr::use_extendr()` adds what a package needs to build a Rust crate:
+The **usethis** package creates an empty package, and `rextendr::use_extendr()` adds what a package needs to build a Rust crate:
 
 ```{r}
 #| label: r-package-create
@@ -335,7 +335,7 @@ The files that matter are these:
 | `src/entrypoint.c` | Registers the crate's functions with R when the package loads |
 | `R/extendr-wrappers.R` | R functions that call the Rust functions with `.Call()`, generated at each build |
 
-The crate is a library, not a program. Its manifest asks for a static library, which R's build links into the package's own shared library, and a small program, `document`, that writes `R/extendr-wrappers.R`. By default, `use_extendr()` lists the extendr-api dependency as `'*'`, any version; here it's pinned to an exact one, as the book pins its other crates:
+The crate is a library, not a program. Its manifest asks for a static library, which R's build links into the package's own shared library, and a small program, `document`, that writes `R/extendr-wrappers.R`. By default, `use_extendr()` lists the `extendr-api` dependency as `'*'`, any version; here it's pinned to an exact one, as the book pins its other crates:
 
 ```{cat}
 #| label: toml-package
@@ -514,7 +514,7 @@ fit_normal(c(5, 5, 5))
 
 ## Before CRAN
 
-@sec-crates listed what CRAN asks of packages that contain Rust [@cran-rust]. The files from `use_extendr()` and two of rextendr's functions handle most of it:
+@sec-crates listed what CRAN asks of packages that contain Rust [@cran-rust]. The files from `use_extendr()` and two of **rextendr**'s functions handle most of it:
 
 - `DESCRIPTION` names Cargo and rustc in `SystemRequirements`.
 - `tools/msrv.R` checks the installed Rust version and reports it while the package is configured.

@@ -9,7 +9,7 @@ source("_common.R")
 S7 is a newer object system for R, meant as a successor to both S3 and S4. It was designed by the R Consortium's Object-Oriented Programming Working Group, which includes members of R Core, Bioconductor, and Posit [@s7]. It keeps S3's simplicity and adds what S4 brought: formal class definitions, typed properties, validators, and dispatch on several arguments. Several of its design choices land close to Rust's. This chapter builds the running class a third time, in S7, compares each piece with its Rust counterpart, and closes Part II by putting the Rust pieces from @sec-structs through @sec-enums together in one program. The matching section of the Rust book is "Characteristics of Object-Oriented Languages", which describes how Rust approaches objects, encapsulation, and inheritance [@rustbook, sec. 18.1].
 
 ::: {.callout-note title="A package from CRAN"}
-S7 is the first of two exceptions to this book's base-R-only rule; the other is the package-building tools in @sec-extending-r. S7 isn't part of R; install it from CRAN with `install.packages("S7")`. The examples use version 0.2.2.
+**S7** is the first of two exceptions to this book's base-R-only rule; the other is the package-building tools in @sec-extending-r. **S7** isn't part of R; install it from CRAN with `install.packages("S7")`. The examples use version 0.2.2.
 :::
 
 ## Classes and properties
@@ -139,7 +139,7 @@ The `list(normal, normal)` argument is S7's form of an S4 signature: a method fo
 The last row is the difference that remains. S7 moved R's object system toward declared types, validated objects, and explicit interfaces. Rust's compiler checks the types and interfaces before the program runs and keeps outside code from going around `new()`, while S7 checks all three when the code runs.
 
 ::: {.callout-note title="Package developer notes: S7 in a package" collapse="true"}
-A package that uses S7 should call `S7::methods_register()` from its `.onLoad()` function, so that its methods for generics in other packages, S3, S4, or S7, are registered when the package loads. The S7 documentation recommends doing so even when it isn't strictly needed. In Rust, an `impl` takes effect wherever its type and trait are visible, with no registration step.
+A package that uses **S7** should call `S7::methods_register()` from its `.onLoad()` function, so that its methods for generics in other packages, S3, S4, or S7, are registered when the package loads. The **S7** documentation recommends doing so even when it isn't strictly needed. In Rust, an `impl` takes effect wherever its type and trait are visible, with no registration step.
 :::
 
 ## The distribution classes in Rust

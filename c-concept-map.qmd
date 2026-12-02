@@ -104,7 +104,7 @@ Every chapter from @sec-setup on ends with a summary table. This appendix collec
 | `read.csv()` | The `csv` crate, with `serde` structs | [-@sec-io] |
 | `DESCRIPTION` | `Cargo.toml` | [-@sec-crates] |
 | `export()` in `NAMESPACE` | `pub` | [-@sec-crates] |
-| roxygen2 `#'` | `///` and `cargo doc` | [-@sec-crates] |
+| **roxygen2** `#'` | `///` and `cargo doc` | [-@sec-crates] |
 | `R CMD check` | `cargo check`, `cargo clippy`, and `cargo test` | [-@sec-crates] |
 | `styler::style_pkg()` | `cargo fmt` | [-@sec-crates] |
 | `Rscript` and `commandArgs()` | A compiled program, with `std::env::args()` or `clap` | [-@sec-cli] |
@@ -121,5 +121,5 @@ Every chapter from @sec-setup on ends with a summary table. This appendix collec
 | `.Call("name", x)` | `#[unsafe(no_mangle)] pub extern "C" fn name` | [-@sec-extending-r] |
 | `REAL(x)`, `INTEGER(x)` | The same functions, then `std::slice::from_raw_parts()` for a non-empty vector | [-@sec-extending-r] |
 | `NA_INTEGER` | `i32::MIN` | [-@sec-extending-r] |
-| C wrappers written by hand | `#[extendr]` and rextendr | [-@sec-extending-r] |
+| C wrappers written by hand | `#[extendr]` and **rextendr** | [-@sec-extending-r] |
 | A compiled objective for `optim()` | `rextendr::rust_function()` with `profile = "release"` | [-@sec-extending-r] |

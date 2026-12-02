@@ -37,6 +37,7 @@ The publish workflow doesn't run any code. It builds the book from the results s
 - **Rust chunk options.** Write them as `#|`, not `//|`. A line starting with `# ` is compiled but not shown, for setup repeated from an earlier example. A chunk meant to fail sets `#| error: true`.
 - **Claims.** Check what the book says about R or Rust by running it, not from memory.
 - **Writing.** Use the Oxford comma and contractions, and don't start a sentence with code.
+- **Package names.** Write R packages in bold (**testthat**) and crates in code font (`rand`), as the Rust book does, and cite each at its first mention in a chapter.
 - **Citations.** Cite in Chicago author-date style from `references.bib`, with section numbers in the locator, as in `[@rustbook, sec. 10.2]`.
 
 ## Commits and pull requests

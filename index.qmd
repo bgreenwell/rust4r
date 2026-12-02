@@ -18,7 +18,7 @@ The book is written for both script-writing data analysts and R package develope
 
 ## Conventions
 
-Wherever possible, every concept is introduced as a pair, R first and Rust second. The R side uses base R only, with two exceptions, each marked where it appears: the S7 package, and the package-building tools in the last chapter.
+Wherever possible, every concept is introduced as a pair, R first and Rust second. The R side uses base R only, with two exceptions, each marked where it appears: the **S7** package [@s7], and the package-building tools in the last chapter.
 
 Each code block is labeled with its language. Five kinds of boxed notes recur alongside the code:
 
@@ -36,7 +36,7 @@ A Rust program starts running at a function named `main()`. When an example omit
 
 ## Software
 
-The book is written with Quarto [@quarto]. The knitr package [@knitr] runs every example as the book is built: the R code in R itself [@r-lang], and the Rust code through a small custom engine that compiles each example with `rustc`. @sec-s7 also uses the S7 package [@s7]. Examples in Part V that use crates are built with Cargo, against fixed versions of `csv` [@csv], `serde` [@serde], `clap` [@clap], `rayon` [@rayon], and `rand` [@rand]. @sec-extending-r builds an R package with Rust inside, using the extendr-api crate [@extendr2024] and the rextendr [@rextendr], usethis [@usethis], and devtools [@devtools] packages. This edition was built with:
+The book is written with Quarto [@quarto]. The **knitr** package [@knitr] runs every example as the book is built: the R code in R itself [@r-lang], and the Rust code through a small custom engine that compiles each example with `rustc`. @sec-s7 also uses the **S7** package [@s7]. Examples in Part V that use crates are built with Cargo, against fixed versions of `csv` [@csv], `serde` [@serde], `clap` [@clap], `rayon` [@rayon], and `rand` [@rand]. @sec-extending-r builds an R package with Rust inside, using the `extendr-api` crate [@extendr2024] and the **rextendr** [@rextendr], **usethis** [@usethis], and **devtools** [@devtools] packages. This edition was built with:
 
 ```{r}
 #| label: versions

@@ -12,7 +12,7 @@ R is built for interactive analysis: you type a line, look at the result, and de
 
 ### Speed where R can't vectorize
 
-Most of R's speed comes from vectorized functions such as `sum()`, `cumsum()`, and `%*%`, which hand the work to compiled C or Fortran code. The slow case is a loop where each step depends on the one before it, such as a simulation or a recursive filter. R has to interpret that loop one iteration at a time. Package developers usually move such loops to C or C++, often through Rcpp. Rust compiles to machine code that runs at comparable speed, and its compiler checks the memory safety that C and C++ leave to the programmer.
+Most of R's speed comes from vectorized functions such as `sum()`, `cumsum()`, and `%*%`, which hand the work to compiled C or Fortran code. The slow case is a loop where each step depends on the one before it, such as a simulation or a recursive filter. R has to interpret that loop one iteration at a time. Package developers usually move such loops to C or C++, often through **Rcpp** [@rcpp]. Rust compiles to machine code that runs at comparable speed, and its compiler checks the memory safety that C and C++ leave to the programmer.
 
 ### Programs that run without R
 

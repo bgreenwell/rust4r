@@ -107,7 +107,7 @@ Rust's `replace()` changes every match, like `gsub()` rather than `sub()`. Metho
 The pairs agree on plain ASCII text but can differ beyond it. R's `trimws()` removes spaces, tabs, and line breaks, while Rust's `trim()` removes any Unicode whitespace, including a non-breaking space. Rust's `to_uppercase()` turns `ß` into `SS`; R's `toupper("straße")` leaves it as it is.
 
 ::: {.callout-warning title="Where the analogy breaks"}
-R's `grepl()`, `sub()`, `gsub()`, and `strsplit()` treat the pattern as a regular expression unless you pass `fixed = TRUE`. Given a string as the pattern, Rust's `contains()`, `replace()`, and `split()` match it literally, and the standard library has no regular expressions at all. They come from the `regex` crate, an add-on package of the kind Part V introduces.
+R's `grepl()`, `sub()`, `gsub()`, and `strsplit()` treat the pattern as a regular expression unless you pass `fixed = TRUE`. Given a string as the pattern, Rust's `contains()`, `replace()`, and `split()` match it literally, and the standard library has no regular expressions at all. They come from the `regex` crate [@regex], an add-on package of the kind Part V introduces.
 :::
 
 R splits text with `strsplit()`, Rust with `split()`:

@@ -43,7 +43,7 @@ Defining `print_type()` takes syntax that later chapters cover. You can treat th
 |--------------|------------------------------------------|--------------|
 | `<T>` | A type parameter: `print_type()` accepts a value of any type, called `T` inside the function | @sec-generics |
 | `_` | A pattern that ignores the argument; only its type matters | @sec-enums |
-| `std::any::` | A path: `type_name()` lives in the standard library's `any` module, the way `head()` lives in R's `utils` package | @sec-crates |
+| `std::any::` | A path: `type_name()` lives in the standard library's `any` module, the way `head()` lives in R's **utils** package | @sec-crates |
 | `::<T>` | Passes the type parameter explicitly, a form known as the "turbofish" | @sec-generics |
 :::
 
@@ -98,7 +98,7 @@ Most of R's basic vector types have a close match among Rust's scalar types:
 | `logical` | `bool` | R's logical also has `NA` |
 | `integer` | `i32` | R reserves one value for `NA` |
 | `double` | `f64` | Same IEEE 754 format |
-| `complex` | none | Not in the standard library; the `num-complex` crate provides one |
+| `complex` | none | Not in the standard library; the `num-complex` crate provides one [@num-complex] |
 | `character` | `String`, `&str` | See @sec-strings |
 | `raw` | `u8` | |
 
