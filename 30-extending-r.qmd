@@ -244,7 +244,7 @@ rmean(1:4)
 A `&[f64]` parameter borrows a double vector's data, so an integer vector is refused with an R error rather than misread.
 
 ::: {.callout-warning title="Where the analogy breaks"}
-R converts integers to doubles wherever a double is wanted, so `mean(1:4)` works. extendr converts a single number the same way, but a `&[f64]` or `Vec<f64>` parameter accepts only a double vector, and it refuses an integer vector rather than make a converted copy behind the scenes. The R functions in front of the Rust ones, later in this chapter, do the conversion on R's side.
+R converts integers to doubles wherever a double is wanted, so `mean(1:4)` works. extendr converts a single number the same way, but a `&[f64]` or `Vec<f64>` parameter accepts only a double vector, and it refuses an integer vector rather than make a converted copy behind the scenes. The R function in front of the Rust one, later in this chapter, does the conversion on R's side.
 :::
 
 A panic becomes an R error too, and the session carries on:
@@ -335,7 +335,7 @@ The files that matter are these:
 | `src/entrypoint.c` | Registers the crate's functions with R when the package loads |
 | `R/extendr-wrappers.R` | R functions that call the Rust functions with `.Call()`, generated at each build |
 
-The crate is a library, not a program. Its manifest asks for a static library, which R's build links into the package's own shared library, and a small program, `document`, that writes `R/extendr-wrappers.R`. By default, `use_extendr()` lists the `extendr-api` dependency as `'*'`, any version; here it's pinned to an exact one, as the book pins its other crates:
+As in the capstone, the Cargo package holds a library and a small program. The manifest asks for the library as a static library, which R's build links into the package's own shared library, and the program, `document`, writes `R/extendr-wrappers.R`. By default, `use_extendr()` lists the `extendr-api` dependency as `'*'`, any version; here it's pinned to an exact one, as the book pins its other crates:
 
 ```{cat}
 #| label: toml-package
@@ -366,11 +366,11 @@ lto = true
 codegen-units = 1
 ```
 
-The crate uses the 2021 edition, `use_extendr()`'s default; nothing in this chapter depends on the difference.
+The crate uses the 2021 edition, `use_extendr()`'s default; nothing in this package depends on the difference.
 
 ### The Rust side
 
-The capstone's `src/matrix.rs`, `src/solve.rs`, and `src/ols.rs` go into `src/rust/src/` unchanged. They use only the standard library, so the package needs no crate besides extendr. The rest of the capstone stays behind: the bootstrap needs `rand` and `rayon`, and R prints results itself.
+The capstone's `src/matrix.rs`, `src/solve.rs`, and `src/ols.rs` go into `src/rust/src/` unchanged. They use only the standard library, so the package needs no crate besides `extendr-api`. The rest of the capstone stays behind: the bootstrap needs `rand` and `rayon`, and R prints results itself.
 
 ```{r}
 #| label: r-package-copy
@@ -437,9 +437,7 @@ Cargo warns that `from_columns()`, `rows()`, and `transpose()` are never used, a
 
 ### The R side
 
-On the Rust side, `fit_values()` takes a double matrix and a double vector with no missing values, and it knows nothing about formulas. R knows all about them, so the package puts a small R function in front of the Rust one. The function `model.frame()` evaluates the formula on the data and drops the rows with an `NA`, `model.matrix()` builds the design matrix, with the intercept's 1s and a column for each level of a factor, and `model.response()` extracts the response, which `as.double()` converts from the integers in `airquality`.
-
-With that function in front, Rust receives exactly the types it expects:
+On the Rust side, `fit_values()` takes a double matrix and a double vector of finite values, and it knows nothing about formulas. R knows all about them, so the package puts a small R function in front of the Rust one. It prepares the data the way `lm()` does, so Rust receives exactly what it expects:
 
 ```{cat}
 #| label: r-package-wrappers
@@ -452,27 +450,41 @@ With that function in front, Rust receives exactly the types it expects:
 #' @param formula A model formula, as for lm().
 #' @param data A data frame.
 #' @return The estimates and standard errors, as in coef(summary(lm())).
+#' @importFrom stats model.frame model.matrix model.offset
+#' @importFrom stats model.response terms
 #' @export
 lmrs <- function(formula, data) {
-  frame <- model.frame(formula, data)
-  x <- model.matrix(formula, frame)
+  frame <- model.frame(formula, data, drop.unused.levels = TRUE)
+  x <- model.matrix(terms(frame), frame)
   y <- as.double(model.response(frame))
+  offset <- model.offset(frame)
+  if (!is.null(offset)) y <- y - offset
+  stopifnot(is.finite(x), is.finite(y))
   table <- fit_values(x, y)
   dimnames(table) <- list(colnames(x), c("Estimate", "Std. Error"))
   table
 }
 ```
 
+Each line has a job:
+
+- `model.frame()` evaluates the formula on the data and, under R's default `na.action`, drops the rows with an `NA`. With `drop.unused.levels = TRUE`, it also drops the levels of a factor that no remaining row has, which would otherwise become columns of 0s and make `crossprod(x)` singular.
+- `model.matrix()` builds the design matrix, always as doubles, with the intercept's 1s and a column for each level of a factor after the first. It takes `terms(frame)`, the formula as `model.frame()` worked it out, rather than the formula itself, so a formula with a `.`, such as `log(Ozone) ~ .`, gets the same columns that `lm()` gives it.
+- `model.response()` extracts the response, which `as.double()` converts from the integers in `airquality`. The design matrix leaves out an `offset()` term, so the function subtracts it from the response, as `lm()` does.
+- `stopifnot()` stops for any value that isn't finite, such as an `Inf`, which `lm()` rejects too. The capstone's code assumes finite numbers.
+- The `@importFrom` lines import the functions from **stats**. A package has to declare what it uses from other packages, **stats** included, or `R CMD check` complains.
+
 This is also where `enc2utf8()` would go, for a function that takes text.
 
 ### Building and using it
 
-Calling `devtools::document()` builds the crate, writes `R/extendr-wrappers.R`, and generates the `NAMESPACE` and help pages from the roxygen comments. Then `devtools::load_all()` loads the package into the session:
+The package's `DESCRIPTION` file has to list **stats** under `Imports` too, which `usethis::use_package()` does; `with_project()` points **usethis** at the package's folder. Calling `devtools::document()` then builds the crate, writes `R/extendr-wrappers.R`, and generates the `NAMESPACE` and help pages from the roxygen comments, and `devtools::load_all()` loads the package into the session:
 
 ```{r}
 #| label: r-package-build
 #| message: false
 #| results: hide
+usethis::with_project("lmrs", usethis::use_package("stats"))
 devtools::document("lmrs")
 devtools::load_all("lmrs")
 ```
@@ -499,7 +511,7 @@ all.equal(lmrs(Ozone ~ Temp + factor(Month), aq),
           coef(summary(lm(Ozone ~ Temp + factor(Month), aq)))[, 1:2])
 ```
 
-The capstone's errors make the trip too. A predictor given twice makes `crossprod(x)` singular. Where `lm()` reports `NA` for the second copy, `lmrs()` stops with the message from `chol()`, raised in `fit_values()`, the function `lmrs()` calls:
+The capstone's errors make the trip too. A predictor given twice makes `crossprod(x)` singular; `I()` keeps the formula from merging the two copies into one term. Where `lm()` reports `NA` for the second copy, `lmrs()` stops with the message from `chol()`, which R reports as coming from `fit_values()`, the Rust function that `lmrs()` calls:
 
 ```{r}
 #| label: r-package-error
@@ -532,9 +544,9 @@ From there, a package with Rust inside goes through `R CMD check` and release li
 | An R error jumps out with `longjmp()` | Skipping Rust drops is undefined behavior; check types first, or use `R_UnwindProtect()` |
 | A panic reaching R's C code | Aborts R; catch it with `catch_unwind()` |
 | `dyn.load()` | `rustc --crate-type=cdylib`, or a crate in `src/rust/` |
-| C wrappers written by hand | `#[extendr]`, `extendr_module!`, and `Robj` |
+| C wrappers written by hand | `#[extendr]`, `extendr_module!`, and `Result<T, Error>` |
 | Coercing arguments in C | `as.double()` in an R function in front of the Rust one |
-| A formula and `model.matrix()` | An `RMatrix<f64>`, copied into the capstone's `Matrix` |
+| A double matrix, such as `model.matrix()` returns | `RMatrix<f64>`, copied into the capstone's `Matrix` |
 | A compiled objective for `optim()` | An extendr function, built with `profile = "release"` |
 
 ## Further reading

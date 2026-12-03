@@ -233,7 +233,7 @@ mad(c(1, 2, 3, 4, 100))
 mad(c(1, 3, 5, 7))
 ```
 
-Suppose an agent ports it from its name, as the median of the absolute deviations from the median, and adds a test that uses R's values. Its `median()` sorts a copy of the values, which `to_vec()` makes from the slice, so the caller's values stay as they were. Plain `sort()` doesn't compile for `f64`, for the same reason `max()` didn't in @sec-iterators: `NaN` has no place in the usual order. The function `f64::total_cmp` is a complete order that places `NaN` beyond the infinities, and `sort_by()` takes it as a function, as `map(f64::sqrt)` did in @sec-closures:
+Suppose an agent ports it from its name, as the median of the absolute deviations from the median, and adds a test that uses R's values. Its `median()` sorts a copy of the values, which `to_vec()` makes from the slice, so the caller's values stay as they were. Plain `sort()` doesn't compile for `f64`, for the same reason `max()` didn't in @sec-iterators: `NaN` has no place in the usual order. The function `f64::total_cmp` orders every `f64`, placing `NaN` beyond the infinities, and `sort_by()` takes it as a function, as `map(f64::sqrt)` did in @sec-closures:
 
 ```{rust}
 #| label: rust-agents-mad-unscaled
