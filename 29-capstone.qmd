@@ -505,7 +505,7 @@ mod tests {
 
 The Cholesky loop fills in `u` one row at a time. In row `j`, the diagonal entry is the square root of what remains of `a[j, j]` after subtracting the squares of the entries above it, and each entry to its right takes one more subtraction and a division. The number under the square root has to be positive; when it isn't, `a` isn't positive definite, and `chol()` returns the error that R's `chol()` reports with a message such as "the leading minor of order 2 is not positive".
 
-The tolerance in that check is the one difference from R. For a design matrix with two identical columns, exact arithmetic would leave a 0 under the square root, but rounding usually leaves a tiny positive number, which R's `chol()` accepts. R's `lm()` catches the problem with a tolerance of its own, so I gave this `chol()` one too, and a repeated predictor is an error rather than a fit with absurd standard errors. A `NaN` would slip past the tolerance, since every comparison with `NaN` is `false`, so the check rejects anything that isn't finite first.
+The check differs from R's `chol()` in two ways. The first is the tolerance. For a design matrix with two identical columns, exact arithmetic would leave a 0 under the square root, but rounding usually leaves a tiny positive number, which R's `chol()` accepts. R's `lm()` catches the problem with a tolerance of its own, so I gave this `chol()` one too, and a repeated predictor is an error rather than a fit with absurd standard errors. The second is that the check rejects anything that isn't finite before it applies the tolerance. A `NaN` would slip past the tolerance, since `NaN <= x` is `false` for any `x`, and R's `chol()` accepts an infinity, which in a model can only come from bad data.
 
 Then `solve()` uses the factor twice. Since `a` is `t(u) %*% u`, solving `a %*% x == b` means solving `t(u) %*% z == b` from the top down, one new unknown per row, and then `u %*% x == z` from the bottom up, with `(0..n).rev()` counting down (@sec-setup). R's `solve()` works for any invertible square matrix; this one works only for the symmetric positive-definite kind, which is all least squares needs.
 
@@ -835,9 +835,9 @@ use crate::matrix::Matrix;
 use crate::ols::Fit;
 use std::fmt;
 
-/// The decimal places R's `format(x, digits)` would use in fixed notation:
-/// enough to show each value to `digits` significant digits, without
-/// trailing zeros.
+/// The decimal places that R's `format(x, digits = digits)` would use in
+/// fixed notation: enough to show each value to `digits` significant
+/// digits, without trailing zeros.
 fn decimals(values: &[f64], digits: i32) -> usize {
     let mut most = 0;
     for &x in values {
@@ -978,7 +978,7 @@ pub fn print_fit(
 }
 ```
 
-The function `decimals()` follows R's rule for `format(x, digits)` in fixed notation, with 4 digits for a fit and 7 for a matrix. For each value, it works out how many decimals that many significant digits would take, from the value's order of magnitude, formats the value with that many, and counts the decimals that remain after dropping trailing zeros. The largest count wins. Within it, `split_once('.')` splits the text at the decimal point, returning `None` if there isn't one, and `trim_end_matches('0')` drops the trailing zeros. The loop header `for &x in values` takes each `&f64` apart, as `rows()` did. The function `signif()` rounds first, as R's `signif()` does: `{x:.3e}` writes `x` in scientific notation with 3 decimals, `5.916e4` for 59161, and `parse()` reads that back as 59160. R also switches its output to scientific notation, such as `1.2e-10`, when that takes less room, which `lmrs` never does.
+The function `decimals()` follows R's rule for `format(x, digits = digits)` in fixed notation, with 4 digits for a fit and 7 for a matrix. For each value, it works out how many decimals that many significant digits would take, from the value's order of magnitude, formats the value with that many, and counts the decimals that remain after dropping trailing zeros. The largest count wins. Within it, `split_once('.')` splits the text at the decimal point, returning `None` if there isn't one, and `trim_end_matches('0')` drops the trailing zeros. The loop header `for &x in values` takes each `&f64` apart, as `rows()` did. The function `signif()` rounds first, as R's `signif()` does: `{x:.3e}` writes `x` in scientific notation with 3 decimals, `5.916e4` for 59161, and `parse()` reads that back as 59160. R also switches its output to scientific notation, such as `1.2e-10`, when that takes less room, which `lmrs` never does.
 
 Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, as R's `sprintf("%.*f", places, x)` does, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns labels such as `[10,]` but left-aligns names such as `(Intercept)`, hence the `left_names` argument. Widths count characters with `chars().count()`, not bytes with `len()` (@sec-strings), so a column name with a letter such as `é` still lines up.
 
@@ -1061,14 +1061,7 @@ fn number(field: &str) -> Result<Option<f64>, String> {
     let x: f64 = field
         .parse()
         .map_err(|_| format!("{field:?} is not a number"))?;
-    if x.is_nan() {
-        Ok(None)
-    } else if x.is_finite() {
-        Ok(Some(x))
-    } else {
-        // lm() stops for an infinite value too
-        Err(format!("{field:?} is not finite"))
-    }
+    if x.is_nan() { Ok(None) } else { Ok(Some(x)) }
 }
 
 /// The named columns of a CSV file, without the rows that had an `NA`.
@@ -1106,6 +1099,10 @@ fn read_complete(
         let row: Option<Vec<f64>> = fields.into_iter().collect();
         match row {
             Some(values) => {
+                // lm() stops for an infinite value in a row it keeps
+                if values.iter().any(|x| x.is_infinite()) {
+                    return Err("an infinite value in a complete row".into());
+                }
                 for (column, x) in columns.iter_mut().zip(values) {
                     column.push(x);
                 }
@@ -1149,7 +1146,7 @@ The coefficients, standard errors, and t values match `summary(lm())` at the sta
 
 The program is a crate of its own, separate from the library. It reaches the library's items through paths that start with the library's name, such as `lmrs::ols::fit`, and it sees only what the library makes `pub`. Its arguments use two new `clap` settings: `value_delimiter = ','` splits `-p Temp,Wind` at the commas into a `Vec<String>`, and `required = true` makes `-p` compulsory, since a `Vec` argument may otherwise be left out. The `--boot` argument is an `Option<usize>`, `None` unless given.
 
-The function `read_complete()` finds each column by its header, as @sec-cli did. For each record, `number()` turns the fields into `Option<f64>`s. It returns `None` for the values that R's `na.omit()` drops, `NA`, an empty field, and `NaN`, and an error for an infinite value, which `lm()` rejects. Collecting the fields into an `Option<Vec<f64>>` gives `Some` with all the values, or `None` if any of them is missing: R's `na.omit()` for one row. It counts the rows with an `NA`, for the line `summary()` prints about deleted observations, and returns them with the columns as a `Complete`. Then `main()` puts the response first in `names`, so `data.columns[0]` is `y`, and `boot.as_deref()` turns the `Option<Vec<f64>>` into an `Option<&[f64]>`, a slice of the bootstrap results that `print_fit()` borrows. A `&Vec<f64>` becomes a `&[f64]` automatically, but not inside an `Option` (@sec-borrowing), so `as_deref()` does that conversion there.
+The function `read_complete()` finds each column by its header, as @sec-cli did. For each record, `number()` turns the fields into `Option<f64>`s. It returns `None` for the values that R's `na.omit()` drops, `NA`, an empty field, and `NaN`. Collecting the fields into an `Option<Vec<f64>>` gives `Some` with all the values, or `None` if any of them is missing: R's `na.omit()` for one row. A row that survives can still hold an infinity, which is an error, as in `lm()`, which checks for one only after dropping the incomplete rows. It counts the rows with an `NA`, for the line `summary()` prints about deleted observations, and returns them with the columns as a `Complete`. Then `main()` puts the response first in `names`, so `data.columns[0]` is `y`, and `boot.as_deref()` turns the `Option<Vec<f64>>` into an `Option<&[f64]>`, a slice of the bootstrap results that `print_fit()` borrows. A `&Vec<f64>` becomes a `&[f64]` automatically, but not inside an `Option` (@sec-borrowing), so `as_deref()` does that conversion there.
 
 Asking for 2,000 bootstrap resamples adds a column:
 
