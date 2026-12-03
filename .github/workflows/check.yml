@@ -1,0 +1,140 @@
+# Run every example in the book from scratch, on Linux and Windows, and
+# report what fails or prints something new. Nothing is published.
+#
+# The publish workflow runs no examples: it reuses the results that the last
+# local render saved in _freeze/. This one deletes _freeze/ and renders each
+# chapter that has code to HTML, with the newest stable Rust and the current
+# R packages, so it catches an example that a newer toolchain breaks or that
+# fails on Windows. A chapter fails when its R code stops with an error, or
+# when a Rust chunk not marked `error: true` fails to compile or panics. The
+# job renders every chapter even after a failure, and its summary lists each
+# chapter that failed with the end of its log.
+#
+# Output that changed without failing, such as a reworded compiler message,
+# is compared with the committed _freeze/ results, in the job summary and in
+# the job's artifact. Some lines differ on every run: memory addresses
+# (chapters 16 and 17) and timings (chapter 30).
+
+name: Check examples
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 06:00 UTC on the first of each month
+    - cron: "0 6 1 * *"
+
+permissions:
+  contents: read
+
+jobs:
+  render:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      # On Windows, also Rtools, which R uses to build chapter 30's package
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      # knitr and rmarkdown for the render, S7 for chapter 15, and rextendr,
+      # usethis, and devtools for chapter 30. Quarto at the version the local
+      # renders use, as in publish.yml.
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::knitr
+            any::rmarkdown
+            any::S7
+            any::rextendr
+            any::usethis
+            any::devtools
+          install-quarto: true
+          quarto-version: 1.11.9
+
+      # Clippy for chapters 26 to 29. On Windows, R packages build Rust code
+      # for the GNU target, with Rtools' compilers (chapter 30).
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+          targets: ${{ runner.os == 'Windows' && 'x86_64-pc-windows-gnu' || '' }}
+
+      - name: Render each chapter
+        run: |
+          rm -rf _freeze
+          mkdir -p logs
+          : > logs/failed.txt
+          for qmd in *.qmd; do
+            grep -qE '^```\{(r|rust)' "$qmd" || continue
+            echo "::group::$qmd"
+            if ! quarto render "$qmd" --to html 2>&1 | tee "logs/${qmd%.qmd}.log"
+            then
+              echo "$qmd" >> logs/failed.txt
+            fi
+            echo "::endgroup::"
+          done
+          while read -r qmd; do
+            echo "::error file=$qmd::$qmd failed to render; its log is in the group above"
+          done < logs/failed.txt
+          [ ! -s logs/failed.txt ]
+
+      - name: Summarize
+        if: always()
+        run: |
+          : > logs/output.diff
+          for json in _freeze/*/execute-results/html.json; do
+            [ -f "$json" ] || continue
+            git cat-file -e "HEAD:$json" 2> /dev/null || continue
+            diff -u --label "$json (committed)" --label "$json (this run)" \
+              <(git show "HEAD:$json" | jq -r .result.markdown | tr -d '\r') \
+              <(jq -r .result.markdown "$json" | tr -d '\r') \
+              >> logs/output.diff || true
+          done
+
+          {
+            echo "## $RUNNER_OS"
+            echo '~~~~~~'
+            Rscript -e 'cat(R.version.string, "\n")'
+            rustc --version
+            echo "Quarto $(quarto --version)"
+            echo '~~~~~~'
+
+            if [ -s logs/failed.txt ]; then
+              echo "### Chapters that failed"
+              while read -r qmd; do
+                echo "#### $qmd"
+                echo '~~~~~~'
+                tail -n 40 "logs/${qmd%.qmd}.log"
+                echo '~~~~~~'
+              done < logs/failed.txt
+            else
+              echo "Every chapter rendered."
+            fi
+
+            # The markdown holds code fences of its own, hence the tildes
+            if [ -s logs/output.diff ]; then
+              echo "### Output that differs from _freeze/"
+              echo "Chapters that differ: $(grep -c '^--- ' logs/output.diff)."
+              echo "The first 300 lines of the diff are below; the whole diff"
+              echo "is in the artifact."
+              echo '~~~~~~diff'
+              head -n 300 logs/output.diff
+              echo '~~~~~~'
+            else
+              echo "The output of every chapter that rendered matches _freeze/."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: logs-${{ matrix.os }}
+          path: logs/
