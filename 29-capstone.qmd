@@ -8,7 +8,7 @@ source("_common.R")
 knitr::opts_chunk$set(lib = "lmrs")
 ```
 
-This chapter builds `lmrs`, a small linear-algebra library, and a command-line tool on top of it that fits a linear regression to a CSV file and prints the coefficient table and fit statistics of `summary(lm())`, without the p-values. The library has a matrix type that stores its numbers the way R does, the products and solvers that least squares needs, and a bootstrap that runs in parallel. It draws on most of the book. Part II supplies structs, traits, and operator traits, Part III borrowing, and Part IV iterators, closures, and errors; this part adds CSV reading, modules, `clap`, tests, and threads. The data is the `airquality` file from @sec-io. The program is about 780 lines in seven files, all shown below, plus the distributions module from @sec-crates, along with a short program that tries the library out. The Rust book's own project chapter, "An I/O Project: Building a Command Line Program", builds a smaller tool of the same kind [@rustbook, chap. 12].
+This chapter builds `lmrs`, a small linear-algebra library, and a command-line tool on top of it that fits a linear regression to a CSV file and prints the coefficient table and fit statistics of `summary(lm())`, without the p-values. The library has a matrix type that stores its numbers the way R does, the products and solvers that least squares needs, and a bootstrap that runs in parallel. It draws on most of the book. Part II supplies structs, traits, and operator traits, Part III borrowing, and Part IV iterators, closures, and errors; this part adds CSV reading, modules, `clap`, tests, and threads. The data is the `airquality` file from @sec-io. The program is about 850 lines in seven files, all shown below, plus the distributions module from @sec-crates, along with a short program that tries the library out. The Rust book's own project chapter, "An I/O Project: Building a Command Line Program", builds a smaller tool of the same kind [@rustbook, chap. 12].
 
 ## Matrices in R
 
@@ -103,7 +103,7 @@ Each `pub mod` makes a module part of the library's public interface, which `src
 | `src/report.rs` | Printing matrices and fits the way R does | @sec-display |
 | `src/main.rs` | The command-line tool | @sec-io, @sec-cli |
 
-To build it yourself, make a project with `cargo new lmrs` (@sec-setup), which names both the library and the program `lmrs`, add the crates with `cargo add csv rand rayon` and `cargo add clap --features derive`, and copy in `data/airquality.csv` from @sec-io.
+To build it yourself, make a project with `cargo new lmrs` (@sec-setup), which names both the library and the program `lmrs`, add the crates with `cargo add csv rand rayon` and `cargo add clap --features derive`, and copy in `data/airquality.csv` from @sec-io. The library also needs `src/distributions.rs`: the module from @sec-crates, with the `rand` implementation for `Normal` and that implementation's `use` lines moved into it.
 
 ## The `Matrix` type
 
@@ -232,7 +232,7 @@ impl Matrix {
         &self.data[j * self.nrow..(j + 1) * self.nrow]
     }
 
-    /// `m[rows, ]`: the given rows, in order, repeats allowed.
+    /// `m[rows, , drop = FALSE]`: the given rows, in order, repeats allowed.
     pub fn rows(&self, rows: &[usize]) -> Matrix {
         let mut out = Matrix::zeros(rows.len(), self.ncol);
         for j in 0..self.ncol {
@@ -365,11 +365,11 @@ mod tests {
 
 Several pieces are new:
 
-- Indexing is a trait: `v[i]` goes through `Index` and `IndexMut` from `std::ops`, as `+` goes through `Add` (@sec-operators). Implementing them for a pair of `usize`s makes `m[(i, j)]` work: a pair in parentheses, since `index()` takes a single value, where R writes `m[i, j]`, and counting from 0. The parameter `(i, j): (usize, usize)` takes the pair apart as it arrives, with the kind of pattern that `match` used on a pair in @sec-enums.
+- Indexing is a trait: `v[i]` goes through `Index` and `IndexMut` from `std::ops`, as `+` goes through `Add` (@sec-operators). Implementing them for a pair of `usize`s makes `m[(i, j)]` work: a pair in parentheses, since `index()` takes a single value, where R writes `m[i, j]`, and counting from 0. The parameter `(i, j): (usize, usize)` takes the pair apart as it arrives, with the kind of pattern that `match` used on a pair in @sec-enums. Unlike `add()`, `index()` returns a reference, `&f64`, and `index_mut()` a `&mut f64` that assignment writes through, as R's `[<-` does. Rust follows the reference for you, so `m[(i, j)]` is the `f64` itself.
 - Element `(i, j)` sits at position `j * nrow + i` of `data`, its position in R's `as.vector(m)`, counting from 0. The `assert!` in `index()` matters: without it, an `i` past the last row would quietly read the top of the next column, where R reports "subscript out of bounds".
 - Storing the columns one after another makes `col(j)` a slice of `data`, with no copying. The method `crossprod()` uses it: entry `(i, j)` of `t(a) %*% b` pairs column `i` of `a` with column `j` of `b`, so each entry is a `zip()` and a `sum()` over two slices, and the transpose is never built. In `matmul()`, the innermost loop walks down a column of `self`, the order in which its numbers are stored.
 - Each operation that can be given the wrong shapes returns a `Result` with a `MatrixError`, an error enum with `Display` and `Error` (@sec-errors). Where R recycles, `new()` returns `DataLength`; where R stops with "non-conformable arguments", `matmul()` returns `NonConformable`, with both shapes as pairs. Its `Display` reads a pair's values as `left.0` and `left.1`, counting from 0.
-- The function `from_columns()` is `cbind()`. Once it has checked that the columns have the same length, `concat()` (@sec-concurrency) joins them into one `Vec`, which is column-major order already. The method `rows()` is `m[rows, ]`, which the bootstrap uses to pick resampled rows. In its loop, the pattern `&row` takes each `&usize` apart as it arrives, so `row` is the `usize` itself.
+- The function `from_columns()` is `cbind()`, without recycling. Once it has checked that the columns have the same length, `concat()` (@sec-concurrency) joins them into one `Vec`, which is column-major order already. The method `rows()` is `m[rows, , drop = FALSE]`, which stays a matrix even for one row, and the bootstrap uses it to pick resampled rows. In its loop, the pattern `&row` takes each `&usize` apart as it arrives, so `row` is the `usize` itself.
 - The tests check the layout, the error that replaces recycling, and `crossprod()` against R, with the R call in a comment.
 
 ::: {.callout-warning title="Where the analogy breaks"}
@@ -404,9 +404,9 @@ pub fn chol(a: &Matrix) -> Result<Matrix, MatrixError> {
         }
         // Rounding can leave a tiny positive number where exact arithmetic
         // gives 0, as it does for two identical columns, so anything below
-        // 1e-14 of the starting value counts as 0. R's chol() checks only
-        // for 0; lm() uses a tolerance like this one. NaN <= x is false
-        // for any x, so NaN and inf get a check of their own.
+        // 1e-14 of the starting value counts as 0. R's chol() has no
+        // tolerance; lm() uses one like this. NaN <= x is false for any x,
+        // so NaN and inf get a check of their own.
         if !d.is_finite() || d <= 1e-14 * a[(j, j)] {
             return Err(MatrixError::NotPositiveDefinite);
         }
@@ -560,9 +560,11 @@ pub fn fit(x: &Matrix, y: &Matrix) -> Result<Fit, MatrixError> {
     let mean = y.col(0).iter().sum::<f64>() / n as f64;
     let tss: f64 = y.col(0).iter().map(|yi| (yi - mean).powi(2)).sum();
 
-    // n >= p, checked above
+    // n >= p, checked above. With n == p, R reports NaN, where rss / 0.0
+    // would give inf, since rounding leaves rss a little above 0
     let df = n - p;
-    let sigma = (rss / df as f64).sqrt();
+    let rdf = if df == 0 { f64::NAN } else { df as f64 };
+    let sigma = (rss / rdf).sqrt();
     let coef: Vec<f64> = (0..p).map(|j| b[(j, 0)]).collect();
     let se: Vec<f64> =
         (0..p).map(|j| sigma * xtx_inv[(j, j)].sqrt()).collect();
@@ -573,8 +575,8 @@ pub fn fit(x: &Matrix, y: &Matrix) -> Result<Fit, MatrixError> {
         sigma,
         df,
         r_squared,
-        adj_r_squared: 1.0 - (1.0 - r_squared) * (n - 1) as f64 / df as f64,
-        f_stat: ((tss - rss) / (p - 1) as f64) / (rss / df as f64),
+        adj_r_squared: 1.0 - (1.0 - r_squared) * (n - 1) as f64 / rdf,
+        f_stat: ((tss - rss) / (p - 1) as f64) / (rss / rdf),
     })
 }
 
@@ -625,7 +627,7 @@ mod tests {
 
 Taking `y` as a one-column matrix lets `x.crossprod(y)` compute `t(x) %*% y`. R's `solve(a)` with no `b` returns the inverse; Rust has no default arguments, so `fit()` passes the identity matrix, R's `diag(p)`, as `b`. The residual degrees of freedom, `n - p`, can't underflow, because `fit()` first checks for fewer rows than columns. In exact arithmetic, `crossprod(x)` would then be singular and `chol()` would reject it, but rounding can let it through, as the second test shows.
 
-R-squared, its adjusted version, and the F statistic come from the residual and total sums of squares, as in `summary.lm()`, and like the tool's other output they assume the first column is the intercept. The first test fits a regression small enough to check by hand. R's estimate of its intercept is 1.3e-15 rather than 0, one reason the test compares with a tolerance.
+R-squared, its adjusted version, and the F statistic come from the residual and total sums of squares, as in `summary.lm()`, and like the tool's other output they assume the first column is the intercept. With as many rows as columns, the fit leaves no residual degrees of freedom, and like `summary(lm())`, `fit()` reports `NaN` for the standard errors and the statistics. The first test fits a regression small enough to check by hand. R's estimate of its intercept is 1.3e-15 rather than 0, one reason the test compares with a tolerance.
 
 ## The bootstrap
 
@@ -731,6 +733,9 @@ pub fn boot_se(
     reps: usize,
     seed: u64,
 ) -> Result<Vec<f64>, MatrixError> {
+    // An error for x and y themselves, such as mismatched rows, before any
+    // resampling
+    fit(x, y)?;
     let batches: Vec<Vec<Vec<f64>>> = (0..4)
         .into_par_iter()
         .map(|task| {
@@ -822,7 +827,7 @@ mod tests {
 
 Each task calls `refit()`, which repeats the body of the R code's `replicate()`: draw `n` row numbers, take those rows of `x` and `y` with `rows()`, and keep the coefficients. Each task returns a `Result`, since a resample can make `fit()` fail, and collecting an iterator of `Result`s into one `Result<Vec<_>, _>` gives `Ok` with all the values or an `Err`. An ordinary iterator stops at the first `Err`; with `rayon`, the tasks run at the same time, and if several fail, which error comes back isn't fixed. Either way, the `?` after `collect()` returns it. Collecting `Option`s works the same way, which `src/main.rs` uses to drop rows with a missing value. Asking for fewer than two resamples gives `NaN`s, because `sd()` returns `NaN` for fewer than two values, where R's `sd()` returns `NA`.
 
-The tests at the bottom bring back the running class. They simulate data with known coefficients, `y = 2 + 3 * x` plus noise drawn from `Normal` with the sampling code from @sec-crates. The first checks that `fit()` recovers the coefficients. The second checks that the bootstrap standard errors come close to the formula's, as they should when the variance is constant, as it is here. Both tests live in `src/boot.rs`, which already uses `rand`, so that `src/ols.rs` keeps to the standard library for @sec-extending-r. That `Normal` comes from `src/distributions.rs`, the module from @sec-crates with its `rand` implementation moved inside, so it isn't shown again.
+The tests at the bottom bring back the running class. They simulate data with known coefficients, `y = 2 + 3 * x` plus noise drawn from `Normal` with the sampling code from @sec-crates. The first checks that `fit()` recovers the coefficients. The second checks that the bootstrap standard errors come close to the formula's, as they should when the variance is constant, as it is here. Both tests live in `src/boot.rs`, which already uses `rand`, so that `src/ols.rs` keeps to the standard library for @sec-extending-r. That `Normal` comes from `src/distributions.rs`, which the plan described, so it isn't shown again.
 
 ## Printing like R
 
@@ -1053,7 +1058,8 @@ struct Args {
 }
 
 /// A field as a number, or `None` for a missing value: `NA`, an empty
-/// field, or `NaN`, all of which `na.omit()` drops.
+/// field, or `NaN`. R's `read.csv()` reads the first two as `NA`, and
+/// `na.omit()` drops all three.
 fn number(field: &str) -> Result<Option<f64>, String> {
     if field == "NA" || field.is_empty() {
         return Ok(None);
@@ -1101,7 +1107,7 @@ fn read_complete(
             Some(values) => {
                 // lm() stops for an infinite value in a row it keeps
                 if values.iter().any(|x| x.is_infinite()) {
-                    return Err("an infinite value in a complete row".into());
+                    return Err(Box::from("an infinite value in the data"));
                 }
                 for (column, x) in columns.iter_mut().zip(values) {
                     column.push(x);
@@ -1146,7 +1152,7 @@ The coefficients, standard errors, and t values match `summary(lm())` at the sta
 
 The program is a crate of its own, separate from the library. It reaches the library's items through paths that start with the library's name, such as `lmrs::ols::fit`, and it sees only what the library makes `pub`. Its arguments use two new `clap` settings: `value_delimiter = ','` splits `-p Temp,Wind` at the commas into a `Vec<String>`, and `required = true` makes `-p` compulsory, since a `Vec` argument may otherwise be left out. The `--boot` argument is an `Option<usize>`, `None` unless given.
 
-The function `read_complete()` finds each column by its header, as @sec-cli did. For each record, `number()` turns the fields into `Option<f64>`s. It returns `None` for the values that R's `na.omit()` drops, `NA`, an empty field, and `NaN`. Collecting the fields into an `Option<Vec<f64>>` gives `Some` with all the values, or `None` if any of them is missing: R's `na.omit()` for one row. A row that survives can still hold an infinity, which is an error, as in `lm()`, which checks for one only after dropping the incomplete rows. It counts the rows with an `NA`, for the line `summary()` prints about deleted observations, and returns them with the columns as a `Complete`. Then `main()` puts the response first in `names`, so `data.columns[0]` is `y`, and `boot.as_deref()` turns the `Option<Vec<f64>>` into an `Option<&[f64]>`, a slice of the bootstrap results that `print_fit()` borrows. A `&Vec<f64>` becomes a `&[f64]` automatically, but not inside an `Option` (@sec-borrowing), so `as_deref()` does that conversion there.
+The function `read_complete()` finds each column by its header, as @sec-cli did. For each record, `number()` turns the fields into `Option<f64>`s. It returns `None` for a missing value: `NA`, an empty field, or `NaN`. R's `read.csv()` reads the first two as `NA`, and `na.omit()` drops all three. Collecting the fields into an `Option<Vec<f64>>` gives `Some` with all the values, or `None` if any of them is missing: R's `na.omit()` for one row. A row that survives can still hold an infinity, which is an error, as in `lm()`, which checks for one only after dropping the incomplete rows. It counts the rows with an `NA`, for the line `summary()` prints about deleted observations, and returns them with the columns as a `Complete`. Then `main()` puts the response first in `names`, so `data.columns[0]` is `y`, and `boot.as_deref()` turns the `Option<Vec<f64>>` into an `Option<&[f64]>`, a slice of the bootstrap results that `print_fit()` borrows. A `&Vec<f64>` becomes a `&[f64]` automatically, but not inside an `Option` (@sec-borrowing), so `as_deref()` does that conversion there.
 
 Asking for 2,000 bootstrap resamples adds a column:
 
