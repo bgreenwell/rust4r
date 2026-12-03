@@ -21,7 +21,7 @@ as.numeric("twelve")
 Rust's `parse()` returns a `Result`:
 
 ```{rust}
-#| label: rust-parse
+//| label: rust-parse
 println!("{:?}", "2.5".parse::<f64>());
 println!("{:?}", "twelve".parse::<f64>());
 
@@ -67,7 +67,7 @@ try(parse_normal("0"))
 In Rust, `?` passes an error up:
 
 ```{rust}
-#| label: rust-question-mark
+//| label: rust-question-mark
 use std::error::Error;
 
 #[derive(Debug)]
@@ -117,7 +117,7 @@ The conversions come from the `From` trait, which the standard library implement
 As when a panic unwinds (@sec-drop), the values a function owns are dropped when `?` returns early, so cleanup still happens. Because `?` is an ordinary return, this holds even in a program built to abort on a panic:
 
 ```{rust}
-#| label: rust-question-mark-drop
+//| label: rust-question-mark-drop
 # struct Connection {
 #     name: String,
 # }
@@ -149,8 +149,8 @@ In R, any function can raise an error, and the error passes through every caller
 The `main()` function itself can return a `Result`, which lets it use `?`:
 
 ```{rust}
-#| label: rust-main-result
-#| error: true
+//| label: rust-main-result
+//| error: true
 use std::error::Error;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -187,7 +187,7 @@ tryCatch(check_sd(-2), invalid_sd = function(e) {
 In Rust, the kinds of error a function can return are the variants of an enum, and handling one kind is a `match` arm:
 
 ```{rust}
-#| label: rust-error-enum
+//| label: rust-error-enum
 use std::fmt;
 
 #[derive(Debug)]
@@ -254,8 +254,8 @@ The Rust book's guidance comes down to whether the failure is a bug [@rustbook, 
 Rust's `unwrap()` and `expect()` turn a `Result` into a panic: they return the value inside an `Ok` and panic on an `Err`. They suit examples, quick scripts, and places where an error really would be a bug. Of the two, `expect()` is better, because its message says what was expected:
 
 ```{rust}
-#| label: rust-expect
-#| error: true
+//| label: rust-expect
+//| error: true
 let sd: f64 = "two".parse().expect("the sd should be a number");
 ```
 

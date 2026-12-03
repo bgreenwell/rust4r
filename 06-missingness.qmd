@@ -39,7 +39,7 @@ Nothing stops the calculation; the `NA` flows through to the result.
 Rust writes a value that might be missing as an `Option`. An `Option<f64>` is either `Some` with an `f64` inside, or `None`:
 
 ```{rust}
-#| label: rust-option
+//| label: rust-option
 let reading: Option<f64> = Some(21.5);
 let missing: Option<f64> = None;
 println!("{:?}", reading);
@@ -55,8 +55,8 @@ You've already seen `Option` twice. In @sec-vectors, `v.get(3)` returned `None` 
 An `Option<f64>` is not an `f64`, so you can't pass one where an `f64` is expected:
 
 ```{rust}
-#| label: rust-option-mismatch
-#| error: true
+//| label: rust-option-mismatch
+//| error: true
 fn to_fahrenheit(celsius: f64) -> f64 {
     celsius * 1.8 + 32.0
 }
@@ -84,7 +84,7 @@ if (!is.na(reading)) {
 ```
 
 ```{rust}
-#| label: rust-if-let
+//| label: rust-if-let
 let reading: Option<f64> = Some(21.5);
 if let Some(value) = reading {
     println!("reading: {value}");
@@ -105,7 +105,7 @@ ifelse(is.na(reading), 0, reading)
 ```
 
 ```{rust}
-#| label: rust-unwrap-or
+//| label: rust-unwrap-or
 let reading: Option<f64> = None;
 println!("{}", reading.is_none());
 println!("{}", reading.unwrap_or(0.0));
@@ -116,8 +116,8 @@ Rust computes the default before calling `unwrap_or()`, even when the value is t
 Finally, `expect()` takes the value out and stops the program with a panic if there isn't one. Use it when a missing value would mean a bug, the way you might use `stopifnot(!is.na(x))` in R:
 
 ```{rust}
-#| label: rust-expect
-#| error: true
+//| label: rust-expect
+//| error: true
 let reading: Option<f64> = None;
 println!("{}", reading.expect("sensor returned no reading"));
 ```
@@ -138,7 +138,7 @@ sum(is.na(readings))
 In Rust, the loop says what to do with each `None`:
 
 ```{rust}
-#| label: rust-na-rm
+//| label: rust-na-rm
 let readings = vec![Some(1.0), None, Some(3.0)];
 let mut total = 0.0;
 let mut missing = 0;
@@ -171,7 +171,7 @@ is.nan(c(NA, NaN))
 Rust's `f64` has `NaN` but no `NA`, as @sec-types noted. Wrapping the value in an `Option` restores the distinction: `None` means the value was never recorded, and `Some(f64::NAN)` means it was computed and came out undefined:
 
 ```{rust}
-#| label: rust-nan
+//| label: rust-nan
 let never_recorded: Option<f64> = None;
 let undefined: Option<f64> = Some(f64::NAN);
 println!("{:?}", never_recorded);
@@ -219,7 +219,7 @@ weighted(10, weight = 2)
 In Rust, an optional argument is an `Option`:
 
 ```{rust}
-#| label: rust-option-argument
+//| label: rust-option-argument
 fn weighted(x: f64, weight: Option<f64>) -> f64 {
     let w = weight.unwrap_or(1.0);
     x * w

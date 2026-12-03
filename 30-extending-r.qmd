@@ -21,10 +21,10 @@ knitr::opts_knit$set(root.dir = work_dir)
 # The capstone's module files, taken from the chunks in its chapter
 capstone_file <- function(path) {
   lines <- readLines(file.path(book_dir, "29-capstone.qmd"))
-  start <- which(lines == paste0("#| write: ", path))
+  start <- which(lines == paste0("//| write: ", path))
   end <- start + which(startsWith(lines[-seq_len(start)], "```"))[1]
   code <- lines[(start + 1):(end - 1)]
-  code[!startsWith(code, "#| ")]
+  code[!startsWith(code, "//| ")]
 }
 ```
 
@@ -45,8 +45,8 @@ Nothing in that arrangement is specific to C. A Rust function can take the C fun
 Here's a mean, written to be called from R. It's saved as `mean.rs` rather than run, because the program that runs it is R:
 
 ```{rust}
-#| label: rust-ffi-mean
-#| save: mean.rs
+//| label: rust-ffi-mean
+//| save: mean.rs
 use std::ffi::c_void;
 
 // An R object as compiled code sees it: a pointer to memory that R manages
@@ -117,8 +117,8 @@ A new R object also needs protecting from R's garbage collector while the functi
 An integer `NA` is stored as the smallest 32-bit integer, so Rust code that reads R's integers sees an ordinary number. R's `INTEGER()`, the integer counterpart of `REAL()`, gives the address of an integer vector's data, which `from_raw_parts()` turns into a slice of `i32`. This function sums one, and the R code after it calls the function on a vector with an `NA`:
 
 ```{rust}
-#| label: rust-ffi-ints
-#| save: ints.rs
+//| label: rust-ffi-ints
+//| save: ints.rs
 # use std::ffi::c_void;
 #
 # type Sexp = *mut c_void;
@@ -160,8 +160,8 @@ Doubles are kinder. A double `NA` is a `NaN` with a particular bit pattern (@sec
 A string in an R character vector carries an encoding, and it isn't always UTF-8 (@sec-strings). Rust's `&str` must be UTF-8, so the conversion happens on the way in: `Rf_translateCharUTF8()` returns the UTF-8 version of any R string, as a C string, which ends with a zero byte [@r-exts, sec. 5.15]. This function returns the number of bytes Rust receives:
 
 ```{rust}
-#| label: rust-ffi-text
-#| save: text.rs
+//| label: rust-ffi-text
+//| save: text.rs
 use std::ffi::{CStr, c_char};
 # use std::ffi::c_void;
 #
@@ -383,8 +383,8 @@ for (f in c("src/matrix.rs", "src/solve.rs", "src/ols.rs")) {
 The file `lib.rs` replaces the example function with one of its own:
 
 ```{rust}
-#| label: rust-package-lib
-#| save: lmrs/src/rust/src/lib.rs
+//| label: rust-package-lib
+//| save: lmrs/src/rust/src/lib.rs
 use extendr_api::prelude::*;
 
 mod matrix;

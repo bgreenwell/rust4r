@@ -40,8 +40,8 @@ area(3, square = TRUE)
 R defined `area()` without complaint, and the first call worked. The typo only surfaced when the `square = TRUE` branch finally ran, which in a long analysis can be hours in. Don't worry about the syntax yet; @sec-setup introduces it. Here's the same function in Rust:
 
 ```{rust}
-#| label: rust-typo
-#| error: true
+//| label: rust-typo
+//| error: true
 fn area(width: i32, height: i32, square: bool) -> i32 {
     if square {
         width * widht

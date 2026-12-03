@@ -9,31 +9,32 @@
 # * A chunk without `fn main()` is wrapped in one.
 # * Lines starting with "# " (or a lone "#") are compiled but not shown, the
 #   hidden-line convention used by mdBook and rustdoc.
-# * Chunk options are written `#| key: value`, not `//|`: knitr parses them
-#   with xfun, which does not know Rust's comment syntax.
+# * Chunk options are written with Rust's comment characters, as
+#   `//| key: value`, the way Quarto expects for every language. knitr parses
+#   them with xfun, which knows Rust's comments from version 0.62 on.
 # * A compile error or a panic stops the render unless the chunk sets
-#   `#| error: true`, in which case the compiler or panic message is shown.
+#   `//| error: true`, in which case the compiler or panic message is shown.
 #
 # Chunks that need crates are built with Cargo instead:
 #
-# * `#| cargo: true` makes the chunk src/main.rs of a Cargo project whose
+# * `//| cargo: true` makes the chunk src/main.rs of a Cargo project whose
 #   Cargo.toml and Cargo.lock are copied from cargo/, so only the crates
-#   pinned there are available. `#| args: [a, b]` runs the program with those
-#   command-line arguments, from the chapter's directory. `#| bin: name`
+#   pinned there are available. `//| args: [a, b]` runs the program with those
+#   command-line arguments, from the chapter's directory. `//| bin: name`
 #   runs it under that name, which programs such as clap print in messages.
-# * `#| write: src/matrix.rs` adds a file to that project instead of running
+# * `//| write: src/matrix.rs` adds a file to that project instead of running
 #   anything, for the module chunks before a src/main.rs chunk. Written files
 #   last until the end of the chapter.
-# * `#| lib: lmrs` names the library crate of a project that has a
+# * `//| lib: lmrs` names the library crate of a project that has a
 #   src/lib.rs, so src/main.rs can `use lmrs::...`. Set it for a whole chapter
 #   with knitr::opts_chunk$set(lib = "lmrs") in the setup chunk.
-# * `#| cargo: test` runs the tests in the chunk, one at a time so the order
-#   is stable, and `#| cargo: clippy` runs the linter, with warnings shown.
-#   `#| cargo_args: [--lib]` passes arguments to `cargo test` itself, here to
+# * `//| cargo: test` runs the tests in the chunk, one at a time so the order
+#   is stable, and `//| cargo: clippy` runs the linter, with warnings shown.
+#   `//| cargo_args: [--lib]` passes arguments to `cargo test` itself, here to
 #   run only the library's tests.
-#   `#| lints: ["-D clippy::unwrap_used"]` sets lint levels for a clippy
+#   `//| lints: ["-D clippy::unwrap_used"]` sets lint levels for a clippy
 #   chunk, as a [lints] table in Cargo.toml would.
-# * `#| cargo: rerun` runs the program from the previous `cargo: true` chunk
+# * `//| cargo: rerun` runs the program from the previous `cargo: true` chunk
 #   again with new `args`, without rebuilding; give it `echo: false` and a
 #   placeholder comment as its code. A `test` or `clippy` chunk whose code is
 #   only a comment checks the project as it stands.
@@ -41,7 +42,7 @@
 # The project and its build output live in R's user cache directory, outside
 # the book's folder, so Dropbox doesn't sync them.
 #
-# `#| save: mean.rs` writes a chunk to that file in the working directory and
+# `//| save: mean.rs` writes a chunk to that file in the working directory and
 # runs nothing, for code that R builds itself (chapter 30, which works in a
 # temporary directory).
 
@@ -51,6 +52,12 @@ rust_src <- file.path(
   system2("rustc", c("--print", "sysroot"), stdout = TRUE),
   "lib", "rustlib", "src", "rust"
 )
+
+# An older xfun ignores the `//|` options and leaves them in the code
+if (packageVersion("xfun") < "0.62") {
+  stop("Rust chunk options need xfun 0.62 or later: ",
+       "install.packages(\"xfun\")", call. = FALSE)
+}
 
 knitr::knit_engines$set(rust = function(options) {
   code <- options$code
@@ -244,7 +251,7 @@ cargo_run <- function(code, options) {
 # Run the program built last, as `cargo run -- args` would. When the chunk
 # sets `args`, even to [], the command is shown above the output. A program
 # reports its own name from the file it was run as (clap's usage line does),
-# so `#| bin: colmean` runs a copy named colmean instead of `example`.
+# so `//| bin: colmean` runs a copy named colmean instead of `example`.
 cargo_exec <- function(args, bin = NULL) {
   exe <- file.path(cargo_cache, "target", "debug", exe_name("example"))
   if (!is.null(bin)) {

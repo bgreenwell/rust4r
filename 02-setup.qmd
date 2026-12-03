@@ -68,8 +68,8 @@ edition = "2024"
 The file `src/main.rs` holds the program. Cargo starts you off with this one:
 
 ```{rust}
-#| label: rust-hello
-#| filename: src/main.rs
+//| label: rust-hello
+//| filename: src/main.rs
 fn main() {
     println!("Hello, world!");
 }
@@ -117,7 +117,7 @@ cat("x is", x, "\n")
 ```
 
 ```{rust}
-#| label: rust-variables
+//| label: rust-variables
 let x = 5;
 println!("x is {x}");
 println!("x is {}", x);
@@ -132,8 +132,8 @@ The compiler works out that `x` is an integer. You can also state the type, as i
 In R, any variable can be reassigned. In Rust, a variable can't be, unless you declare it with `mut`:
 
 ```{rust}
-#| label: rust-immutable
-#| error: true
+//| label: rust-immutable
+//| error: true
 let max_iter = 100;
 max_iter = 200;
 println!("{max_iter}");
@@ -142,7 +142,7 @@ println!("{max_iter}");
 The compiler points at both lines and suggests the fix:
 
 ```{rust}
-#| label: rust-mutable
+//| label: rust-mutable
 let mut max_iter = 100;
 max_iter = 200;
 println!("{max_iter}");
@@ -184,7 +184,7 @@ y
 ```
 
 ```{rust}
-#| label: rust-block
+//| label: rust-block
 let x = 3;
 let y = {
     let doubled = x * 2;
@@ -216,7 +216,7 @@ add(2, 3)
 ```
 
 ```{rust}
-#| label: rust-function
+//| label: rust-function
 fn add(x: i32, y: i32) -> i32 {
     x + y
 }
@@ -232,8 +232,8 @@ The `-> i32` after the arguments is the return type. Both languages return the v
 In R, `function(x, y) { x + y; }` still returns the sum. In Rust, a function body is a block, so the rule from the previous section applies: the last expression must not end with a semicolon. With one, it becomes a statement, the function returns nothing (written `()` in the error), and the compiler objects:
 
 ```{rust}
-#| label: rust-semicolon
-#| error: true
+//| label: rust-semicolon
+//| error: true
 fn add(x: i32, y: i32) -> i32 {
     x + y;
 }
@@ -256,7 +256,7 @@ sign
 ```
 
 ```{rust}
-#| label: rust-if
+//| label: rust-if
 let x = -2;
 let sign = if x > 0 { "positive" } else { "not positive" };
 println!("{sign}");
@@ -276,7 +276,7 @@ for (i in 1:3) {
 ```
 
 ```{rust}
-#| label: rust-for
+//| label: rust-for
 for i in 1..=3 {
     println!("step {i}");
 }

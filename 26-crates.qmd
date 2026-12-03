@@ -57,8 +57,8 @@ A package holds one or more *crates*, each compiled on its own. A crate is eithe
 An R package's `R/` directory can hold any number of files, and R loads them all into one namespace. Rust organizes a crate as a tree of *modules*. @sec-s4 wrote a module inline, as `mod distributions { ... }`; in a real crate, each module usually gets a file of its own. Here is the running class in `src/distributions.rs`:
 
 ```{rust}
-#| label: rust-module-file
-#| write: src/distributions.rs
+//| label: rust-module-file
+//| write: src/distributions.rs
 use std::fmt;
 
 /// A random variable's mean and variance, with a default standard deviation.
@@ -116,9 +116,9 @@ impl fmt::Display for Normal {
 The file `src/main.rs` declares the module with `mod distributions;`, which tells the compiler to read it from `src/distributions.rs`:
 
 ```{rust}
-#| label: rust-module-main
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-module-main
+//| cargo: true
+//| filename: src/main.rs
 mod distributions;
 
 use distributions::{Distribution, Normal};
@@ -141,10 +141,10 @@ Every file in an R package's `R/` directory shares one namespace, so a function 
 An R package lists what it exports in `NAMESPACE`, with directives such as `export(normal)` [@r-exts, sec. 1.5.1]. Everything else is internal, but `distr:::check_sd()` reaches it anyway. Rust's equivalent of an export is `pub`. Items are private to their module unless marked `pub`, and there's no `:::`:
 
 ```{rust}
-#| label: rust-private-fn
-#| cargo: true
-#| filename: src/main.rs
-#| error: true
+//| label: rust-private-fn
+//| cargo: true
+//| filename: src/main.rs
+//| error: true
 mod distributions;
 
 fn main() {
@@ -200,9 +200,9 @@ c(mean(draws), sd(draws))
 Rust's standard library has no random number generator, so the Rust version uses the `rand` crate. The crate has a trait for types that can be sampled, also named `Distribution`, and I implement it for `Normal` rather than giving `Normal` a sampling method of its own. The trait's one required method, `sample()`, returns a single draw, and the trait builds `sample_iter()`, an endless iterator of draws, on top of it. The crate provides uniform draws but no normal distribution, so `sample()` uses the Box-Muller method, which turns two uniform draws into one standard normal draw [@box1958]:
 
 ```{rust}
-#| label: rust-sample-normal
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-sample-normal
+//| cargo: true
+//| filename: src/main.rs
 mod distributions;
 
 use distributions::{Distribution, Normal};
@@ -256,9 +256,9 @@ An R package keeps test scripts in `tests/`, and `R CMD check` runs them [@r-ext
 Rust tests are functions marked `#[test]`, usually in a module of their own at the bottom of the file they test, and `cargo test` runs them:
 
 ```{rust}
-#| label: rust-tests
-#| cargo: test
-#| filename: src/main.rs
+//| label: rust-tests
+//| cargo: test
+//| filename: src/main.rs
 mod distributions;
 
 use distributions::{Distribution, Normal};
@@ -318,9 +318,9 @@ In R, a single command, `R CMD check`, runs many checks [@r-exts, sec. 1.3.1]. C
 Clippy deserves a closer look, because it suggests more idiomatic code as well as pointing out mistakes. Here it is on a loop that steps through positions and spells out its addition:
 
 ```{rust}
-#| label: rust-clippy
-#| cargo: clippy
-#| filename: src/main.rs
+//| label: rust-clippy
+//| cargo: clippy
+//| filename: src/main.rs
 fn total(values: &[f64]) -> f64 {
     let mut sum = 0.0;
     for i in 0..values.len() {

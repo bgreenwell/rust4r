@@ -232,7 +232,7 @@ uniform(min = 6, max = 0)
 The Rust version is the program that ends @sec-s7. The fields have no `pub`, and the types live in a module, so code outside the module, such as `main()`, can't reach them. That code gets every value from a validating `new()` or from `+`, which uses `hypot()` to keep the standard deviation positive (@sec-s7). The trait is the interface, `std_dev()` is its default method, and the compiler checks that every implementation supplies the required methods before the program runs:
 
 ```{rust}
-#| label: rust-running-class-complete
+//| label: rust-running-class-complete
 mod distributions {
     use std::fmt;
     use std::ops::Add;

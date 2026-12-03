@@ -42,11 +42,11 @@ usage: Rscript colmean.R FILE [COLUMN]
 In Rust, `std::env::args()` returns an iterator over the arguments. The first is, by convention, the program's own path, so `skip(1)` drops it, which is what `trailingOnly = TRUE` does in R:
 
 ```{rust}
-#| label: rust-env-args
-#| cargo: true
-#| bin: colmean
-#| filename: src/main.rs
-#| args: [data/airquality.csv, Ozone]
+//| label: rust-env-args
+//| cargo: true
+//| bin: colmean
+//| filename: src/main.rs
+//| args: [data/airquality.csv, Ozone]
 use std::env;
 use std::error::Error;
 use std::process;
@@ -99,12 +99,12 @@ The function `column_mean()` reuses pieces from earlier chapters:
 Without any arguments, the program explains itself and exits with status 1:
 
 ```{rust}
-#| label: rust-env-args-none
-#| cargo: rerun
-#| bin: colmean
-#| echo: false
-#| error: true
-#| args: []
+//| label: rust-env-args-none
+//| cargo: rerun
+//| bin: colmean
+//| echo: false
+//| error: true
+//| args: []
 // run again with no arguments
 ```
 
@@ -117,11 +117,11 @@ The program above parses its own arguments, which is fine for one or two of them
 Base R has no argument parser; R scripts that need one use packages such as optparse. In Rust, the usual choice is `clap`. You describe the arguments as a struct, and `#[derive(Parser)]` writes the parser:
 
 ```{rust}
-#| label: rust-clap
-#| cargo: true
-#| bin: colmean
-#| filename: src/main.rs
-#| args: [data/airquality.csv, --column, Ozone, --digits, "3"]
+//| label: rust-clap
+//| cargo: true
+//| bin: colmean
+//| filename: src/main.rs
+//| args: [data/airquality.csv, --column, Ozone, --digits, "3"]
 # use std::error::Error;
 use clap::Parser;
 #
@@ -177,33 +177,33 @@ Calling `Args::parse()` reads the program's arguments into an `Args`. In `printl
 The `clap` crate writes the help page from the struct:
 
 ```{rust}
-#| label: rust-clap-help
-#| cargo: rerun
-#| bin: colmean
-#| echo: false
-#| args: [--help]
+//| label: rust-clap-help
+//| cargo: rerun
+//| bin: colmean
+//| echo: false
+//| args: [--help]
 // run again with --help
 ```
 
 It also writes the error messages. Leaving out the file name and giving a `--digits` that isn't a number are each reported with a message that names the problem, and the program exits with status 2, the convention for a usage error:
 
 ```{rust}
-#| label: rust-clap-missing
-#| cargo: rerun
-#| bin: colmean
-#| echo: false
-#| error: true
-#| args: [--column, Ozone]
+//| label: rust-clap-missing
+//| cargo: rerun
+//| bin: colmean
+//| echo: false
+//| error: true
+//| args: [--column, Ozone]
 // run again without a file
 ```
 
 ```{rust}
-#| label: rust-clap-invalid
-#| cargo: rerun
-#| bin: colmean
-#| echo: false
-#| error: true
-#| args: [data/airquality.csv, --digits, two]
+//| label: rust-clap-invalid
+//| cargo: rerun
+//| bin: colmean
+//| echo: false
+//| error: true
+//| args: [data/airquality.csv, --digits, two]
 // run again with a bad --digits
 ```
 

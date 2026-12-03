@@ -26,7 +26,7 @@ count_lines("data/airquality.csv")
 In R, `on.exit(close(con))` registers the code that closes the connection, and it runs when `count_lines()` exits, whether the function returns or fails. In Rust, cleanup goes in a `drop()` method, part of the `Drop` trait. Here a `Connection` stands in for a resource that has to be released:
 
 ```{rust}
-#| label: rust-drop
+//| label: rust-drop
 struct Connection {
     name: String,
 }
@@ -54,7 +54,7 @@ R's `on.exit()` ties cleanup to the end of a function, and Rust's `Drop` ties it
 A value is dropped at the end of the block that owns it, so a block can end it early. The `drop()` function ends it at once:
 
 ```{rust}
-#| label: rust-drop-early
+//| label: rust-drop-early
 # struct Connection {
 #     name: String,
 # }
@@ -97,7 +97,7 @@ f()
 Rust has no option to choose. At the end of a scope, its local variables are dropped in the reverse of the order they were declared:
 
 ```{rust}
-#| label: rust-drop-order
+//| label: rust-drop-order
 # struct Connection {
 #     name: String,
 # }
@@ -135,8 +135,8 @@ tryCatch(read_data(), error = function(e) conditionMessage(e))
 By default, when Rust code panics, the program unwinds: it leaves each function in turn, dropping that function's values as it goes:
 
 ```{rust}
-#| label: rust-drop-panic
-#| error: true
+//| label: rust-drop-panic
+//| error: true
 # struct Connection {
 #     name: String,
 # }
@@ -162,7 +162,7 @@ The panic message comes first, and then `conn` is dropped as the panic leaves `r
 A value is dropped when nothing owns it anymore, so cleanup code that has to wait must be held in a variable:
 
 ```{rust}
-#| label: rust-drop-underscore
+//| label: rust-drop-underscore
 # struct Connection {
 #     name: String,
 # }
@@ -187,7 +187,7 @@ Writing `let _ =` doesn't create a variable. The pattern `_` ignores a value (@s
 A value is dropped by whoever owns it when ownership ends. Move it into a function that doesn't hand it back, and that function drops it:
 
 ```{rust}
-#| label: rust-drop-move
+//| label: rust-drop-move
 # struct Connection {
 #     name: String,
 # }

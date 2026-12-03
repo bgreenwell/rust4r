@@ -53,9 +53,9 @@ In R, `mclapply()` is `lapply()` spread over `mc.cores` processes. It relies on 
 The Rust version uses the `rand` crate [@rand], with a seeded generator as in @sec-crates. The factory and `minimize()` are the ones from @sec-closures, compiled but not shown, and `fit()` writes the grid search as a loop:
 
 ```{rust}
-#| label: rust-threads
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-threads
+//| cargo: true
+//| filename: src/main.rs
 use rand::rngs::StdRng;
 use rand::{RngExt, SeedableRng};
 use std::thread;
@@ -148,7 +148,7 @@ Calling `h.join()` waits for a thread to finish and returns what its closure ret
 A thread from `thread::spawn()` can't borrow local data from the code that started it, because it might still be running after that code has returned. A *scoped* thread can. The function `thread::scope()` waits for every thread started inside it before it returns, so those threads can borrow data from outside the scope:
 
 ```{rust}
-#| label: rust-scoped
+//| label: rust-scoped
 use std::thread;
 
 fn main() {
@@ -190,7 +190,7 @@ If threads could each add their part directly to one total, the result would dep
 When threads do need to change one value, it goes inside a `Mutex`, which lets one thread at a time lock the value, change it, and unlock it. A value shared by threads from `thread::spawn()` also needs an owner that all of them can hold. That's `Arc`, the thread-safe version of the reference-counted `Rc` from @sec-environments:
 
 ```{rust}
-#| label: rust-arc-mutex
+//| label: rust-arc-mutex
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -223,9 +223,9 @@ Rust prevents data races, but not every concurrency bug. Two threads that each w
 In R, `mclapply()` is a parallel `lapply()`. In Rust, the `rayon` crate's parallel iterators are parallel versions of the iterators in @sec-iterators: change `iter()` to `par_iter()`, or `into_iter()` to `into_par_iter()`, and `rayon` spreads the work over a pool of threads:
 
 ```{rust}
-#| label: rust-rayon
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-rayon
+//| cargo: true
+//| filename: src/main.rs
 # use rand::rngs::StdRng;
 # use rand::{RngExt, SeedableRng};
 use rayon::prelude::*;

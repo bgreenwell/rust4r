@@ -147,7 +147,7 @@ A package that uses **S7** should call `S7::methods_register()` from its `.onLoa
 Here's the Rust version of the running class, with every piece from Part II in one program. It has private fields and validating constructors (@sec-s4), the `Distribution` trait with a default method (@sec-s3-traits), `Display` (@sec-display), and `Add` (@sec-operators):
 
 ```{rust}
-#| label: rust-running-class
+//| label: rust-running-class
 mod distributions {
     use std::fmt;
     use std::ops::Add;
