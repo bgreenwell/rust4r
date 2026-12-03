@@ -8,7 +8,9 @@
 # fails on Windows. A chapter fails when its R code stops with an error, or
 # when a Rust chunk not marked `error: true` fails to compile or panics. The
 # job renders every chapter even after a failure, and its summary lists each
-# chapter that failed with the end of its log.
+# chapter that failed with the end of its log. Windows skips chapter 28,
+# whose R examples fork worker processes with mclapply(), as the chapter
+# explains Windows can't.
 #
 # Output that changed without failing, such as a reworded compiler message,
 # is compared with the committed _freeze/ results, in the job summary and in
@@ -72,8 +74,14 @@ jobs:
           rm -rf _freeze
           mkdir -p logs
           : > logs/failed.txt
+          : > logs/skipped.txt
           for qmd in *.qmd; do
             grep -qE '^```\{(r|rust)' "$qmd" || continue
+            if [ "$RUNNER_OS" = Windows ] && [ "$qmd" = 28-concurrency.qmd ]
+            then
+              echo "$qmd" >> logs/skipped.txt
+              continue
+            fi
             echo "::group::$qmd"
             if ! quarto render "$qmd" --to html 2>&1 | tee "logs/${qmd%.qmd}.log"
             then
@@ -117,6 +125,9 @@ jobs:
               done < logs/failed.txt
             else
               echo "Every chapter rendered."
+            fi
+            if [ -s logs/skipped.txt ]; then
+              echo "Skipped: $(tr '\n' ' ' < logs/skipped.txt)"
             fi
 
             # The markdown holds code fences of its own, hence the tildes

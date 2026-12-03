@@ -74,4 +74,4 @@ The book is a Quarto project, and its source is at <https://github.com/bgreenwel
 quarto render
 ```
 
-Quarto saves each chapter's results in `_freeze/` and runs a chapter's code again only when its source changes. Delete `_freeze/` to run every example again, for example after updating R or Rust. (The libraries @sec-extending-r builds by hand need macOS, or Linux with an R built as a shared library.) A build that starts from an empty `_freeze/` and finishes is a test that every example in the book still works.
+Quarto saves each chapter's results in `_freeze/` and runs a chapter's code again only when its source changes. Delete `_freeze/` to run every example again, for example after updating R or Rust. (On Linux, the libraries @sec-extending-r builds by hand need an R built as a shared library.) A build that starts from an empty `_freeze/` and finishes is a test that every example in the book still works.
