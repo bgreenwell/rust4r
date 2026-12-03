@@ -144,40 +144,50 @@ cargo_template <- normalizePath("cargo")
 cargo_cache <- tools::R_user_dir("rust4r", which = "cache")
 cargo_project <- file.path(cargo_cache, "cargo")
 
+cargo_version <- numeric_version(sub(
+  "^cargo ([0-9.]+).*", "\\1", system2("cargo", "--version", stdout = TRUE)
+))
+
 # Start each chapter (each R session) with an empty src/ and the current
-# Cargo.toml and Cargo.lock. Copying only changed files keeps Cargo from
-# rebuilding the crates.
+# Cargo.lock. Copying only a changed file keeps Cargo from rebuilding the
+# crates.
 cargo_reset <- local({
   done <- FALSE
   function() {
     if (done) return(invisible())
     unlink(file.path(cargo_project, "src"), recursive = TRUE)
     dir.create(file.path(cargo_project, "src"), recursive = TRUE)
-    for (f in c("Cargo.toml", "Cargo.lock")) {
-      from <- file.path(cargo_template, f)
-      to <- file.path(cargo_project, f)
-      if (!file.exists(to) || tools::md5sum(from) != tools::md5sum(to)) {
-        file.copy(from, to, overwrite = TRUE)
-      }
+    from <- file.path(cargo_template, "Cargo.lock")
+    to <- file.path(cargo_project, "Cargo.lock")
+    if (!file.exists(to) || tools::md5sum(from) != tools::md5sum(to)) {
+      file.copy(from, to, overwrite = TRUE)
     }
     done <<- TRUE
   }
 })
 
-# Add a [lib] table naming the library crate, rewriting Cargo.toml only when
-# it changes. The next chapter's reset restores the template, since its md5
-# differs.
-cargo_lib <- function(name) {
-  if (is.null(name)) return(invisible())
+# Write the project's Cargo.toml: the template, plus a [lib] table naming the
+# library crate, if there is one. Each example uses only some of the
+# template's crates, and Cargo 1.100 and later warn about the others unless
+# told not to; older versions warn about the setting instead. Rewrite the file
+# only when it changes, so Cargo doesn't rebuild.
+cargo_manifest <- function(lib = NULL) {
   file <- file.path(cargo_project, "Cargo.toml")
-  wanted <- c(readLines(file.path(cargo_template, "Cargo.toml")), "",
-              "[lib]", paste0('name = "', name, '"'))
-  if (!identical(readLines(file), wanted)) writeLines(wanted, file)
+  wanted <- readLines(file.path(cargo_template, "Cargo.toml"))
+  if (!is.null(lib)) {
+    wanted <- c(wanted, "", "[lib]", paste0('name = "', lib, '"'))
+  }
+  if (cargo_version >= "1.100") {
+    wanted <- c(wanted, "", "[lints.cargo]", 'unused_dependencies = "allow"')
+  }
+  if (!file.exists(file) || !identical(readLines(file), wanted)) {
+    writeLines(wanted, file)
+  }
 }
 
 cargo_write <- function(path, code, lib = NULL) {
   cargo_reset()
-  cargo_lib(lib)
+  cargo_manifest(lib)
   file <- file.path(cargo_project, path)
   dir.create(dirname(file), recursive = TRUE, showWarnings = FALSE)
   writeLines(code, file)
@@ -187,9 +197,12 @@ cargo_write <- function(path, code, lib = NULL) {
 # `-A warnings`, so switching between the two doesn't rebuild every crate.
 cargo_command <- function(args, clippy = FALSE, program_args = character()) {
   target <- file.path(cargo_cache, if (clippy) "target-clippy" else "target")
-  old <- Sys.getenv(c("CARGO_TARGET_DIR", "RUSTFLAGS"), unset = NA)
+  old <- Sys.getenv(c("CARGO_TARGET_DIR", "RUSTFLAGS", "CARGO_TERM_COLOR"),
+                    unset = NA)
+  # Plain text, even when the environment asks for color, as CI services do
   Sys.setenv(CARGO_TARGET_DIR = target,
-             RUSTFLAGS = if (clippy) "" else "-A warnings")
+             RUSTFLAGS = if (clippy) "" else "-A warnings",
+             CARGO_TERM_COLOR = "never")
   on.exit({
     for (name in names(old)) {
       if (is.na(old[[name]])) Sys.unsetenv(name)
@@ -207,7 +220,7 @@ cargo_command <- function(args, clippy = FALSE, program_args = character()) {
 
 cargo_run <- function(code, options) {
   cargo_reset()
-  cargo_lib(options$lib)
+  cargo_manifest(options$lib)
   mode <- if (isTRUE(options$cargo)) "run" else options$cargo
   if (mode == "rerun") return(cargo_exec(options$args, options$bin))
   if (length(code)) writeLines(code, file.path(cargo_project, "src", "main.rs"))
