@@ -70,16 +70,18 @@ jobs:
         if: runner.os == 'Windows'
         env:
           GITHUB_PAT: ${{ github.token }}
+        # A file, since Rscript on Windows crashes on a multi-line -e
         run: |
-          Rscript -e '
-            if (packageVersion("rextendr") <= "0.5.0") {
-              if (!requireNamespace("remotes", quietly = TRUE)) {
-                install.packages("remotes")
-              }
-              remotes::install_github("extendr/rextendr")
+          cat > rextendr.R <<'EOF'
+          if (packageVersion("rextendr") <= "0.5.0") {
+            if (!requireNamespace("remotes", quietly = TRUE)) {
+              install.packages("remotes")
             }
-            cat("rextendr", format(packageVersion("rextendr")), "\n")
-          '
+            remotes::install_github("extendr/rextendr")
+          }
+          cat("rextendr", format(packageVersion("rextendr")), "\n")
+          EOF
+          Rscript rextendr.R
 
       # Clippy for chapters 26 to 29. On Windows, R packages build Rust code
       # for the GNU target, with Rtools' compilers (chapter 30).
