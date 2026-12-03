@@ -38,27 +38,39 @@ jobs:
         with:
           targets: x86_64-pc-windows-gnu
 
-      - name: Rtools compilers
+      # Replay the chapter's package chunks with plain Rscript, so the build
+      # output reaches the log
+      - name: Build chapter 30's package
         run: |
-          ls /c/rtools45/x86_64-w64-mingw32.static.posix/bin | grep -i gcc || true
-          ls /c/rtools45/usr/bin | grep -i gcc || true
-          Rscript -e 'print(Sys.which(c("gcc", "x86_64-w64-mingw32.static.posix-gcc")))'
-          Rscript -e 'rextendr::rust_sitrep()' || true
-
-      # Plain knitr, so a failing chunk shows its error and the rest still
-      # run; every chunk shows its output and messages
-      - name: Knit chapter 30
-        run: |
-          Rscript -e '
-            knitr::opts_hooks$set(
-              results = function(o) { o$results <- "markup"; o },
-              message = function(o) { o$message <- TRUE; o })
-            knitr::knit("30-extending-r.qmd", output = "ch30.md")
-          ' 2>&1 | tail -n 200
-          grep -n -B2 -A120 'devtools::document' ch30.md | head -n 300
+          cat > probe30.R <<'EOF'
+          options(warn = 1)
+          lines <- readLines("30-extending-r.qmd")
+          chunk <- function(label) {
+            start <- grep(paste0("^(#|//)\\| label: ", label, "$"), lines)
+            end <- start + which(startsWith(lines[-seq_len(start)], "```"))[1]
+            code <- lines[(start + 1):(end - 1)]
+            code[!grepl("^(#|//)\\| ", code)]
+          }
+          eval(parse(text = chunk("setup")))
+          setwd(work_dir)
+          eval(parse(text = chunk("r-package-create")))
+          writeLines(chunk("toml-package"), "lmrs/src/rust/Cargo.toml")
+          eval(parse(text = chunk("r-package-copy")))
+          lib <- chunk("rust-package-lib")
+          hidden <- grepl("^#( |$)", lib)
+          lib[hidden] <- sub("^# ?", "", lib[hidden])
+          writeLines(lib, "lmrs/src/rust/src/lib.rs")
+          writeLines(chunk("r-package-wrappers"), "lmrs/R/lmrs.R")
+          cat("---- Makevars.win.in\n")
+          cat(readLines("lmrs/src/Makevars.win.in"), sep = "\n")
+          cat("---- build\n")
+          eval(parse(text = chunk("r-package-build")))
+          print(lmrs(Ozone ~ Temp + Wind, airquality))
+          EOF
+          Rscript probe30.R 2>&1 | tee build.log
 
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: ch30-knit
-          path: ch30.md
+          name: ch30-build
+          path: build.log
