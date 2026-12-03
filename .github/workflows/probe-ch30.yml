@@ -1,0 +1,64 @@
+# Temporary: show why chapter 30's package fails to build on Windows, with
+# every chunk's output visible. Delete before merging.
+
+name: Probe chapter 30 on Windows
+
+on:
+  push:
+    branches: [windows-build]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          packages: |
+            any::knitr
+            any::rmarkdown
+            any::rextendr
+            any::usethis
+            any::devtools
+          install-quarto: false
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Rtools compilers
+        run: |
+          ls /c/rtools45/x86_64-w64-mingw32.static.posix/bin | grep -i gcc || true
+          ls /c/rtools45/usr/bin | grep -i gcc || true
+          Rscript -e 'print(Sys.which(c("gcc", "x86_64-w64-mingw32.static.posix-gcc")))'
+          Rscript -e 'rextendr::rust_sitrep()' || true
+
+      # Plain knitr, so a failing chunk shows its error and the rest still
+      # run; every chunk shows its output and messages
+      - name: Knit chapter 30
+        run: |
+          Rscript -e '
+            knitr::opts_hooks$set(
+              results = function(o) { o$results <- "markup"; o },
+              message = function(o) { o$message <- TRUE; o })
+            knitr::knit("30-extending-r.qmd", output = "ch30.md")
+          ' 2>&1 | tail -n 200
+          grep -n -B2 -A120 'devtools::document' ch30.md | head -n 300
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ch30-knit
+          path: ch30.md
