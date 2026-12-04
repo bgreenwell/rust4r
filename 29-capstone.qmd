@@ -74,7 +74,7 @@ cbind(estimate = b[, 1], se)
 
 R's `lm()` doesn't fit the model this way. It uses a QR decomposition of `x`, which stays accurate when predictors are nearly collinear; forming `crossprod(x)` squares the problem's sensitivity to rounding. For data like these, the two methods agree to far more digits than `summary()` prints, and the normal equations need only the pieces above.
 
-## The plan
+## The package layout
 
 The package is a library with a small program on top, the layout @sec-crates described. The file `src/lib.rs` is the root of a library crate, here named `lmrs`, and `src/main.rs` is a binary crate that uses the library through paths such as `lmrs::matrix::Matrix`, as any other crate would. The library's root declares its modules and does nothing else:
 
@@ -100,7 +100,7 @@ Each `pub mod` makes a module part of the library's public interface, which `src
 | `src/ols.rs` | Least squares | @sec-iterators |
 | `src/boot.rs` | Bootstrap standard errors, in parallel | @sec-concurrency |
 | `src/distributions.rs` | `Normal`, for a simulation test | @sec-crates |
-| `src/report.rs` | Printing matrices and fits the way R does | @sec-display |
+| `src/report.rs` | Printing fits the way R does, and matrices with R's rounding | @sec-display |
 | `src/main.rs` | The command-line tool | @sec-io, @sec-cli |
 
 To build it yourself, make a project with `cargo new lmrs` (@sec-setup), which names both the library and the program `lmrs`, add the crates with `cargo add csv rand rayon` and `cargo add clap --features derive`, and copy in `data/airquality.csv` from @sec-io. The library also needs `src/distributions.rs`: the module from @sec-crates, with the `rand` implementation for `Normal` and that implementation's `use` lines moved into it.
