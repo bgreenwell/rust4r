@@ -122,7 +122,7 @@ println!("{:e}", f64::EPSILON);
 The `{:e}` in the Rust code prints a number in scientific notation; @sec-display covers this and the other format specifications.
 :::
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no integer value set aside for NA"}
 R's integer range is one value short. The smallest `i32` is -2147483648, but R uses that bit pattern to store `NA_integer_`, so subtracting one from R's smallest integer gives `NA`. The raw bytes show it (on a little-endian machine, which is nearly every machine you'll use):
 
 ```{r}
@@ -210,7 +210,7 @@ println!("{}", (-7_i32).rem_euclid(2));
 
 In R, `/` returns a double even when both operands are integers. In Rust, `/` on two integers is integer division and discards the remainder, so `7 / 2` is `3`. To get `3.5` you need floats on both sides.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: integer division rounds toward zero"}
 Rust's integer `/` is not R's `%/%`. R's `%/%` rounds down (toward negative infinity) and Rust's `/` rounds toward zero. They agree for positive operands. When the exact quotient is negative and not a whole number, they differ by one: `-7L %/% 2L` is -4 in R, while `-7 / 2` is -3 in Rust. The remainders differ to match: R's `%%` takes the sign of the divisor and Rust's `%` takes the sign of the dividend. When the divisor is positive, `div_euclid()` and `rem_euclid()` give the same answers as R's `%/%` and `%%`.
 
 The parentheses in `(-7_i32).div_euclid(2)` matter. Method calls bind more tightly than unary minus, so `-7_i32.div_euclid(2)` means `-(7_i32.div_euclid(2))`, which is -3. R has the same trap with `-2^2`, which is -4.
@@ -302,7 +302,7 @@ println!("{:?}", "twelve".parse::<i32>());
 println!("{:?}", i32::try_from(3_000_000_000_i64));
 ```
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: a failed conversion never gives NA"}
 `as` never returns anything like `NA`. Where R gives up, `as` picks a value: a float too large for `i32` becomes `i32::MAX`, and `NaN` becomes 0. Both look like ordinary numbers. Between integer types, `as` doesn't clamp: it keeps the low bits, so `300_i32 as u8` is 44, which is 300 minus 256. That's the case `try_from()` is for. The standard library has no `try_from()` from floats to integers, so when a float might be out of range or `NaN`, check it before converting.
 :::
 

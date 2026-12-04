@@ -146,7 +146,7 @@ R chose a method for each addition from the classes of the values at that moment
 
 S4 also handles general cases. A method for `signature("Distribution", "Distribution")`, using the virtual class from @sec-s4, would catch every pair of distributions that has no more specific method, and S4 picks the closest match. Rust has no direct counterpart. An `Add` implementation open on both sides, any distribution plus any distribution, breaks the orphan rule from @sec-s3-traits, because the type on the left could come from another crate. With `Normal` on the left, a generic implementation for any distribution on the right compiles, but not alongside the specific `Add<Normal> for Normal`, which it overlaps. The compiler rejects the pair (@sec-generics shows the error).
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no multiple dispatch at runtime"}
 Multiple dispatch on runtime classes has no direct equivalent in Rust. When you need it, there are two workarounds:
 
 - **Use only the shared interface.** Means and variances add for any pair of independent variables, so a function that takes any two distributions and calls only trait methods covers every pair at once. The next section writes it for types the compiler knows, and @sec-generics shows the form that takes distributions chosen at runtime.

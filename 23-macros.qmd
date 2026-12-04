@@ -43,7 +43,7 @@ println!("{} = {:?}", "x.sqrt() + 1.0", x.sqrt() + 1.0)
 
 The compiler then checks and compiles that code like any other. Unlike a function, a `macro_rules!` macro has to be defined above its first use, as `show!` is here.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: macros run at compile time"}
 In R, captured code is a value the running program can inspect, change, and evaluate, in any environment it chooses:
 
 ```{r}

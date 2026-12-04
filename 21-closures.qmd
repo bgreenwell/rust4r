@@ -32,7 +32,7 @@ The closure reads `cutoff` from `main()`. Its argument types are inferred, as th
 
 Reading `cutoff` means borrowing it, and the borrowing rules apply as usual: while the closure is still in use, `cutoff` can't be changed, even if it's declared with `mut`. An R closure looks the variable up each time it runs, so changing `cutoff` would change its answer.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: closures capture only what they use"}
 An R closure keeps its whole enclosing environment, including variables it never uses. Here the function needs only `small`, but it carries `big` along:
 
 ```{r}

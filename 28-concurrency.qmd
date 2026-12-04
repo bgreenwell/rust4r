@@ -214,7 +214,7 @@ Each thread gets its own `Arc` pointing to the same `Mutex`. Calling `lock()` wa
 
 The single-threaded `Rc` can't take the place of `Arc`. Moving an `Rc` into a spawned thread fails to compile with "`Rc<Vec<f64>>` cannot be sent between threads safely", because `Rc` updates its count without the synchronization `Arc` uses. The compiler tracks this with two traits: `Send` for types that can move to another thread, and `Sync` for types that threads can share references to [@rustbook, sec. 16.4]. Neither has to be implemented by hand; the compiler works them out from a type's fields.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Deadlocks are still possible"}
 Rust prevents data races, but not every concurrency bug. Two threads that each wait for a lock the other holds will wait forever, a deadlock, and the compiler can't see that coming. The usual advice applies in both languages: share as little as possible, and prefer returning results to changing shared values.
 :::
 

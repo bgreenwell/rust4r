@@ -53,7 +53,7 @@ Calling `map()` only describes the work. The closure runs when `collect()` asks 
 
 Consuming an iterator uses it up. Here `collect()` takes ownership of `doubled`, so the iterator can't be used again, but `v` is still there, because `iter()` only borrowed it. A second pass needs a new iterator from `v.iter()`.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: laziness applies to pipeline steps"}
 R's apply functions run as soon as they're called and return the whole result. R is lazy in a different way: a function's arguments aren't evaluated until the function uses them (@sec-closures). An iterator's laziness is about the steps of a pipeline. Because each element passes through every step before the next element starts, a chain of `map()` and `filter()` builds no intermediate vectors, where `sapply()` followed by `Filter()` builds one.
 :::
 

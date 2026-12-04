@@ -22,7 +22,7 @@ Wherever possible, every concept is introduced as a pair, R first and Rust secon
 
 Each code block is labeled with its language. Five kinds of boxed notes recur alongside the code:
 
-- **Where the analogy breaks**: R and Rust code that looks alike but behaves differently. R's `3:1` counts down, for example, while Rust's `3..=1` is empty.
+- **Unlike R**: R and Rust code that looks alike but behaves differently, with the difference named in the title. The box titled "Unlike R: ranges don't count down", for example, explains that R's `3:1` counts down, while Rust's `3..=1` is empty.
 - **An R habit to drop in Rust**: something R encourages that Rust makes unnecessary or rejects, such as relying on recycling or checking every vector for `NA`.
 - **The same idea in R**: a Rust idea that R has too, usually less visibly.
 - **R refresher**: R background that a comparison depends on, such as environments or the difference between `NA` and `NULL`.

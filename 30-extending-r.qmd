@@ -250,7 +250,7 @@ rmean(1:4)
 
 A `&[f64]` parameter borrows a double vector's data, so an integer vector is refused with an R error rather than misread.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: integer vectors aren't converted"}
 R converts integers to doubles wherever a double is wanted, so `mean(1:4)` works. extendr converts a single number the same way, but a `&[f64]` or `Vec<f64>` parameter accepts only a double vector, and it refuses an integer vector rather than make a converted copy behind the scenes. The R function in front of the Rust one, later in this chapter, does the conversion on R's side.
 :::
 

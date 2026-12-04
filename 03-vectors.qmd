@@ -84,7 +84,7 @@ let v = vec![1, "a"];
 println!("{:?}", v);
 ```
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no lists of mixed types"}
 R also has lists, which hold values of different types side by side. A Rust `Vec` can't do that. Values of different types that belong together go in a struct (@sec-structs). A value that can take one of several forms is an enum (@sec-enums), and a `Vec` can hold those.
 :::
 
@@ -193,7 +193,7 @@ fn main() {
 
 `total(&v)` passes the whole vector as a slice and `total(&v[1..3])` passes part of it, and `total()` accepts both. Looping over a slice gives each element as a reference, an `&i32`, and `+=` accepts one, so the loop needs nothing extra. A slice can also be written directly from values, as in `total(&[10, 20, 30])`, without building a `Vec` first; later chapters do this for short inputs.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: a slice can't skip elements"}
 A slice is always one unbroken run. R's index vectors can pick any elements in any order, as in `x[c(1, 3)]` or `x[x > 15]`. Rust does that kind of selection with iterators (@sec-iterators).
 :::
 

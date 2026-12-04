@@ -43,7 +43,7 @@ The `get()` method returns an `Option` (@sec-missingness): `Some` when the key i
 
 R code sometimes uses an environment as a hash map instead, because changing a list can copy it, while an environment is always changed in place (@sec-environments). In Rust, a `HashMap` is the one tool for both jobs: it's changed in place through `mut` or `&mut`, and copied only with `.clone()`.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: hash maps don't keep order"}
 A named list or vector keeps its elements in the order they were added. A `HashMap` doesn't: iterating over one, or printing it with `{:?}`, visits the keys in an order that depends on how they're stored, and that order can change from one run of the program to the next. That's why the example prints single lookups rather than the whole map. When the order matters, use a `BTreeMap`, which keeps its keys sorted.
 :::
 
@@ -79,7 +79,7 @@ fn main() {
 
 The line inside the loop does the counting. The call `counts.entry(outcome)` finds the entry for `outcome`, whether or not it exists yet; `.or_insert(0)` fills in a 0 if it doesn't, and returns a mutable reference to the count; `*... += 1` adds one through the reference (@sec-borrowing). A `BTreeMap` keeps its keys sorted, so the counts print in alphabetical order, as `table()`'s do.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no zero counts for unused levels"}
 A map holds only the keys it was given. For a factor, `table()` also lists the levels that never occur, with a count of 0, and `split()` gives them empty groups. To get the zeros in Rust, insert each level with a count of 0 before the loop.
 
 R's `table()` counts numbers too, by converting them to strings. Rust is stricter about keys: a `BTreeMap` sorts its keys, so they need the `Ord` trait, and a `HashMap`'s keys need `Eq` and `Hash`, for equality and hashing. A set's values have the same requirements. Integers and strings meet them, but `f64` doesn't, because `NaN` isn't equal to itself. A map keyed by `f64` doesn't compile, so count integer codes or, as `table()` does, strings.
@@ -228,7 +228,7 @@ fn main() {
 
 The struct does the work of the data frame's column types, and `Option<f64>` marks the one column that can be missing. Selecting rows is `filter()`, and selecting a column is `map()`. For `Option` values, `filter_map()` combines the two: it keeps the `Some` values, unwrapped, and drops the `None`s, as `na.rm = TRUE` drops `NA`s. Unlike `na.rm = TRUE`, it keeps a `Some(f64::NAN)`; @sec-missingness showed how to skip those too.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: a vector of structs stores rows"}
 A data frame stores its columns separately: `days$temp` is a whole numeric vector, ready for vectorized functions. A vector of structs stores rows, so a column has to be gathered from every row, as `map(|d| d.temp)` did. Rust programs that work column by column can store each column as its own `Vec` instead, which is how the capstone in @sec-capstone reads the columns of a model before joining them, end to end, into a matrix. For large tables, crates such as Polars provide real data frames.
 :::
 

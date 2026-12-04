@@ -275,7 +275,7 @@ The implementations of `Normal` and `Uniform` haven't changed, and both now have
 
 The uniform result also shows a difference in printing: R rounds to seven significant digits by default, while Rust prints every digit needed to identify the value (@sec-display).
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no default method for every type"}
 R's default method applies to any object at all, not only to distributions:
 
 ```{r}

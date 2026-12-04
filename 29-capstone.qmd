@@ -372,7 +372,7 @@ Several pieces are new:
 - The function `from_columns()` is `cbind()`, without recycling. Once it has checked that the columns have the same length, `concat()` (@sec-concurrency) joins them into one `Vec`, which is column-major order already. The method `rows()` is `m[rows, , drop = FALSE]`, which stays a matrix even for one row, and the bootstrap uses it to pick resampled rows. In its loop, the pattern `&row` takes each `&usize` apart as it arrives, so `row` is the `usize` itself.
 - The tests check the layout, the error that replaces recycling, and `crossprod()` against R, with the R call in a comment.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: the matrix product is a method"}
 In R, `*` multiplies matrices element by element, and the matrix product has an operator of its own, `%*%`. Rust has only `*`. An implementation of `Mul` (@sec-operators) would have to pick one of the two meanings. Its `Output` could be a `Result`, making mismatched shapes an error rather than a panic, but then every product would need a `?`, and `a * b * c` wouldn't compile. So I made the product a method, `matmul()`, that returns a `Result`, and left `*` unimplemented: `a * b` fails to compile instead of meaning something an R user wouldn't expect.
 :::
 

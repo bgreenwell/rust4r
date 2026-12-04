@@ -199,7 +199,7 @@ Inside the braces, `let doubled = x * 2;` is a statement and `doubled + 1` is th
 - Leave the semicolon off the last line of a block when that line is the value the block should produce. That's how a function returns a value and how an `if` produces one.
 - The closing brace of a function definition, a `for` loop, or an `if` that stands on its own needs no semicolon. A `let` whose value is a block or an `if` still ends with one, because the `let` is a statement.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: braces limit where a name exists"}
 R's braces group code but don't limit where a name exists, so after the R block, `doubled` is still defined and holds 6. Rust's braces do limit it. The block hands its value to `y`, but `doubled` exists only inside it. Using `doubled` after the closing brace is a compile error: "cannot find value `doubled` in this scope". A `for` loop's variable is limited the same way: it doesn't exist after the loop.
 :::
 
@@ -228,7 +228,7 @@ fn main() {
 
 The `-> i32` after the arguments is the return type. Both languages return the value of the last expression in the body, so neither needs an explicit `return`. Functions usually go outside `main()`, so most examples that define one show `main()` as well.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: a semicolon on the last line discards its value"}
 In R, `function(x, y) { x + y; }` still returns the sum. In Rust, a function body is a block, so the rule from the previous section applies: the last expression must not end with a semicolon. With one, it becomes a statement, the function returns nothing (written `()` in the error), and the compiler objects:
 
 ```{rust}
@@ -284,7 +284,7 @@ for i in 1..=3 {
 
 In Rust, `1..=3` runs from 1 to 3, like R's `1:3`. Without the `=`, a range stops before its end: `1..3` covers 1 and 2. @sec-vectors uses that second form to take part of a vector.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: ranges don't count down"}
 R's `3:1` counts down. A Rust range only counts up, so `3..=1` is empty, and a loop over it runs zero times without any error. To count down, reverse the range with `(1..=3).rev()`; @sec-iterators covers methods like this one.
 :::
 

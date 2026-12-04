@@ -145,7 +145,7 @@ Inside the braces, a format specification follows the colon. In `{:.2}`, the `.2
 
 Width works for numbers and strings: `{:>8}` right-aligns a value in at least eight characters, and `{:<8}` left-aligns it. A `Display` implementation like the one for `Normal` ignores width unless its `fmt()` handles it, so to pad a `Normal`, format `dist.to_string()` instead. The standard library documents the full set of options [@rust-std].
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: precision counts decimal places"}
 For floating-point numbers, Rust's precision counts decimal places. For example, `{:.3}` turns `3141.592653589793` into `3141.593`. R's `digits` counts significant digits, but only as a minimum: `print(x, digits = 3)` gives `3142`, four significant digits, because R doesn't round away digits before the decimal point. Rust has no format for significant digits outside scientific notation, where `{:.2e}` keeps three and gives `3.14e3`. Nor does Rust have a global setting like `options(digits = ...)` that changes how every number prints. Each `{}` decides for itself.
 :::
 

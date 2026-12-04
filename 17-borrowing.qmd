@@ -148,7 +148,7 @@ println!("{:?}", r);
 
 The span of code during which a reference is valid is its *lifetime*. The compiler checks every reference's lifetime against the scope of the value it borrows, and the error shows both: `x` is dropped at the closing brace, and `r` is used after that.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no garbage collector"}
 This error can't happen in R. R's garbage collector keeps a value alive as long as anything refers to it, so a reference can never outlive its value. Rust has no garbage collector. Each value is freed when its owner goes out of scope (@sec-ownership), so the compiler checks instead that every reference stops being used before then.
 :::
 

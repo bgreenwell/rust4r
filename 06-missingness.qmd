@@ -178,7 +178,7 @@ println!("{:?}", never_recorded);
 println!("{:?}", undefined);
 ```
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: skipping missing values keeps NaN"}
 R's `na.rm = TRUE` removes `NaN` as well as `NA`, because `is.na()` is true for both. The loop in the previous section skips only `None`, so a `Some(f64::NAN)` would make its total `NaN`. To match R, skip the values for which `is_nan()` is true as well.
 :::
 
@@ -196,7 +196,7 @@ if (NA) "yes"
 
 A Rust `bool` has only `true` and `false`. A flag that might be missing is an `Option<bool>`, and `if` won't accept one, so you decide what `None` means first, for example with `flag.unwrap_or(false)`.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no three-valued logic"}
 R's `NA || TRUE` is `TRUE` because the answer doesn't depend on the missing value. Rust has no rule like that for `Option<bool>`: logical operators only work on `bool`. Any three-valued logic you want, you write yourself.
 :::
 
@@ -231,7 +231,7 @@ fn main() {
 }
 ```
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no default or named arguments"}
 Rust has no default arguments and no named arguments. The caller always passes every argument, in order, so leaving out the weight means writing `None` explicitly.
 :::
 

@@ -62,7 +62,7 @@ fn main() {
 
 Field access, `counter.count`, needs no `*`, because it goes through a reference on its own.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: changes show at the call"}
 In R, `increment(counter)` looks the same whether or not the function changes its argument. You find out by reading the function, or by knowing that `counter` is an environment. In Rust, the signature says `&mut Counter`, the call says `&mut counter`, and only one mutable reference can exist at a time. Unless its bindings are locked, any code that holds an R environment can change it at any moment. A plain Rust value, such as this `Counter`, can be changed only through its owner or through the single `&mut` it has lent out. Values inside a `RefCell`, later in this chapter, are the exception.
 :::
 
@@ -262,7 +262,7 @@ The shared borrow in `reading` is still active when `borrow_mut()` asks for a mu
 
 A borrow from a `RefCell` also ends at a different point from a plain reference's. The value that `borrow()` returns holds the borrow until it's dropped, here at the end of `main()`, not until its last use as in @sec-borrowing. Moving the `println!` above the `borrow_mut()` call wouldn't help; putting `reading` in an inner block that closes before the call would. A borrow that isn't stored in a variable, as in `s.borrow_mut().add(2.0)`, ends with its statement, which is why the accumulator example never conflicts.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: RefCell checks each borrow"}
 Moving a check from compile time to runtime makes `RefCell` the most R-like part of Rust's borrowing rules. R itself has no such check, though. Any code holding an environment can change its unlocked bindings, even in the middle of a loop over its contents.
 :::
 

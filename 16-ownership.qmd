@@ -70,7 +70,7 @@ Ownership comes down to three rules [@rustbook, sec. 4.1]:
 - A value has one owner at a time.
 - When the owner goes out of scope, usually at the closing brace of the block that declared it, the value is dropped and its memory is freed. @sec-drop shows how to run your own code at that point.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: assignment moves the value"}
 R's `y <- x` and Rust's `let y = x;` are both cheap, because neither copies the elements. After R's assignment, both names still work, and R copies later if one of them changes. After Rust's, only `y` works, and nothing is ever copied behind your back.
 :::
 

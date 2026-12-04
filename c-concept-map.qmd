@@ -1,6 +1,6 @@
 # Quick reference: the R to Rust concept map {#sec-concept-map}
 
-Every chapter from @sec-setup on ends with a summary table. This appendix collects the main pairings from those tables, grouped by part, with the chapter that covers each one. Treat them as starting points rather than equivalences: the chapters' "Where the analogy breaks" boxes say where each one stops working.
+Every chapter from @sec-setup on ends with a summary table. This appendix collects the main pairings from those tables, grouped by part, with the chapter that covers each one. Treat them as starting points rather than equivalences: the chapters' "Unlike R" boxes say where each one stops working.
 
 ## Foundations
 

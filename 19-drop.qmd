@@ -230,7 +230,7 @@ invisible(gc())
 
 Removing `e` doesn't run the finalizer. The next garbage collection, here forced with `gc()`, schedules it, and R runs it soon after, once that's safe.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: cleanup runs at a known point"}
 R decides when a finalizer runs, and it may run long after the last reference is gone, or, unless `onexit = TRUE`, not at all before R exits. That's why R code relies on `on.exit()` for cleanup that has to happen at a particular time. A Rust value is dropped at a point you can find by reading the code: the end of its owner's scope, or a call to `drop()`.
 :::
 

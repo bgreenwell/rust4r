@@ -140,7 +140,7 @@ fn main() {
 }
 ```
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: errors show in the return type"}
 In R, any function can raise an error, and the error passes through every caller that doesn't catch it, whether or not those callers were written with failure in mind. In Rust, a function that can fail says so in its return type, and each caller chooses visibly what to do: handle the error, or pass it on with `?`. Ignoring it by accident draws a compiler warning: calling a function that returns a `Result` and doing nothing with the result gives "unused `Result` that must be used". Ignoring it on purpose takes `let _ =` (@sec-drop).
 :::
 

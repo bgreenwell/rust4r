@@ -186,7 +186,7 @@ fn main() {
 
 In R, `==` on two `normal` objects goes to `Ops.normal()`, which rejects it. Comparing whole objects in R is usually done with `identical()` or `all.equal()` instead. The derived `==` is exact, like `identical()`, not tolerant like `all.equal()`.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no new operators"}
 R lets you invent operators. Any function named with percent signs, such as `%+%` or `%>%`, works as an infix operator. Rust's set of operators is fixed: you can give many of the existing ones meaning for your types, through traits like those in the table, but you can't add new ones.
 :::
 

@@ -106,7 +106,7 @@ Rust's `replace()` changes every match, like `gsub()` rather than `sub()`. Metho
 
 The pairs agree on plain ASCII text but can differ beyond it. R's `trimws()` removes spaces, tabs, and line breaks, while Rust's `trim()` removes any Unicode whitespace, including a non-breaking space. Rust's `to_uppercase()` turns `ß` into `SS`; R's `toupper("straße")` leaves it as it is.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: string patterns match literally"}
 R's `grepl()`, `sub()`, `gsub()`, and `strsplit()` treat the pattern as a regular expression unless you pass `fixed = TRUE`. Given a string as the pattern, Rust's `contains()`, `replace()`, and `split()` match it literally, and the standard library has no regular expressions at all. They come from the `regex` crate [@regex], an add-on package of the kind Part V introduces.
 :::
 
@@ -201,7 +201,7 @@ println!("{}", &word[0..4]);
 
 The program panics, because `é` occupies bytes 3 and 4, and a slice that cuts it in half wouldn't be valid text. For the same reason, Rust doesn't let you index a string by position at all: `word[0]` is a compile error. A position in a string may fall inside a character, so "the first element" has no single meaning.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: string ranges count bytes"}
 R's `substr()` counts characters, so `substr(x, 1, 3)` is always the first three characters. A Rust range counts bytes and works only when you know where the characters start, as with ASCII text or a position returned by a method such as `find()`. To work character by character, loop over `chars()`.
 :::
 

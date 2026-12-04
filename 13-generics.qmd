@@ -147,7 +147,7 @@ The function `mean_gap()` accepts two normals or two uniforms, but not one of ea
 
 For each type a generic function is called with, the compiler writes a separate version of the function with `T` replaced by that type, a process called *monomorphization* [@rustbook, sec. 10.1]. The Rust `describe<T>()` from the previous section becomes one version for `Normal` and another for `Uniform`, and each call goes straight to the right one. This is called *static dispatch*, because the choice is made before the program runs.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: methods chosen at compile time"}
 Static dispatch has no R equivalent. Every S3, S4, and S7 call finds its method at runtime, by looking at classes. A Rust generic function does that work once, at compile time, so a call costs no more than a call to a function written for one type. The cost can be a larger compiled program, with one copy of the function per type, though an optimized build often merges small functions like `describe()` into the code that calls them.
 :::
 

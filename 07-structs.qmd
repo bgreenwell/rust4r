@@ -96,7 +96,7 @@ dist@sdev
 An S4 slot declaration says what a struct field says: this field exists, and it holds this type. S4 is the closest thing R has to a struct. One difference is timing. S4 finds a mistake when the line that contains it runs, which may be deep into a long job; rustc finds it before the program runs at all.
 :::
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no missing fields and no extra values"}
 S4 slots are looser than struct fields in two more ways. A `numeric` slot holds a vector of any length, so a normal distribution with two means and two standard deviations is a valid object. And S4 lets you leave a slot out. This class sets no default values (`setClass()` takes them in its `prototype` argument), so S4 fills the missing slot with an empty vector of the declared type and carries on:
 
 ```{r}
@@ -221,7 +221,7 @@ There are two kinds of function in the block:
 - The constructor `new()` is called on the type, as `Normal::new(0.0, 2.0)`, the same way you called `Vec::new()` in @sec-vectors and `String::from()` in @sec-strings. Calling a constructor `new` is a convention, not a keyword. Inside it, `Normal { mean, sd }` is shorthand for `Normal { mean: mean, sd: sd }`, used when a variable has the same name as the field.
 - The method `variance()` is called on a value with a dot: `dist.variance()`. Its first argument, `&self`, is a reference to that value, the same kind of `&` as in front of a slice (@sec-vectors), and `self.sd` reads its field. Because the method doesn't take the struct over, `dist` is still usable after the call. A method that changes a field takes `&mut self` instead (@sec-environments).
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: a method belongs to one type"}
 R's `variance()` is an ordinary function that accepts any list with an `sd` element. A method in `impl Normal` belongs to `Normal` alone. Giving several types a method with the same name and the same meaning is what S3 generics do in R and what traits do in Rust, the subject of @sec-s3-traits.
 :::
 

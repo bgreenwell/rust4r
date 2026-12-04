@@ -205,7 +205,7 @@ The Rust counterpart of a virtual class is the trait from @sec-s3-traits. A trai
 
 S4 also has class unions. In R, `setClassUnion("NumericOrNormal", c("numeric", "Normal"))` creates a virtual class that either of two existing classes satisfies. The closest Rust construct is an enum, the subject of @sec-enums, with one difference: a class union can gain members later, while an enum's variants are fixed where the enum is defined.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: no inheritance between types"}
 S4 virtual classes take part in inheritance: a class can extend a virtual class and also inherit slots and methods from a concrete one, and methods for the parent apply to the child. Rust traits carry no fields and set up no inheritance between types. A trait can require its implementors to implement another trait as well, but a struct never inherits another struct's fields or methods.
 :::
 

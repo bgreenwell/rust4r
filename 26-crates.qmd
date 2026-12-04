@@ -132,7 +132,7 @@ fn main() {
 
 A file isn't part of the crate until some module declares it with `mod`. A module can have submodules of its own: `mod tests;` inside `src/distributions.rs` would read `src/distributions/tests.rs`.
 
-::: {.callout-warning title="Where the analogy breaks"}
+::: {.callout-warning title="Unlike R: each module is its own namespace"}
 Every file in an R package's `R/` directory shares one namespace, so a function defined in one file is visible in all the others, and the order in which the files are loaded can matter. Rust modules are separate namespaces: code in `main.rs` sees only what `distributions` makes public, and only through its path, `distributions::Normal`, or through `use`.
 :::
 
