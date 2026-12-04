@@ -831,7 +831,7 @@ The tests at the bottom bring back the running class. They simulate data with kn
 
 ## Printing like R
 
-The file `src/report.rs` prints matrices and fits the way R does:
+The file `src/report.rs` prints fits the way R does, and matrices with R's rounding:
 
 ```{rust}
 //| label: rust-capstone-report
@@ -903,25 +903,26 @@ fn layout(rows: &[Vec<String>], left_names: bool) -> String {
     lines.join("\n")
 }
 
-// print(m) in R: each column to 7 significant digits, with labels such as
-// [,1] and [1,]
+// print(m) in R, each column to 7 significant digits, but with each row
+// in brackets instead of R's labels, [1,] and [,1], which count from 1
 impl fmt::Display for Matrix {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        let mut header = vec![String::new()];
-        for j in 0..self.ncol() {
-            header.push(format!("[,{}]", j + 1));
+        if self.nrow() == 0 || self.ncol() == 0 {
+            // As R prints a 0 x 0 matrix
+            return write!(f, "<{} x {} matrix>", self.nrow(), self.ncol());
         }
-        let mut rows = vec![header];
-        for i in 0..self.nrow() {
-            rows.push(vec![format!("[{},]", i + 1)]);
-        }
+        let mut rows = vec![Vec::new(); self.nrow()];
         for j in 0..self.ncol() {
             let places = decimals(self.col(j), 7);
             for (i, x) in self.col(j).iter().enumerate() {
-                rows[i + 1].push(format!("{x:.places$}"));
+                rows[i].push(format!("{x:.places$}"));
             }
         }
-        write!(f, "{}", layout(&rows, false))
+        let lines: Vec<String> = layout(&rows, false)
+            .lines()
+            .map(|line| format!("[ {line} ]"))
+            .collect();
+        write!(f, "{}", lines.join("\n"))
     }
 }
 
@@ -985,9 +986,9 @@ pub fn print_fit(
 
 The function `decimals()` follows R's rule for `format(x, digits = digits)` in fixed notation, with 4 digits for a fit and 7 for a matrix. For each value, it works out how many decimals that many significant digits would take, from the value's order of magnitude, formats the value with that many, and counts the decimals that remain after dropping trailing zeros. The largest count wins. Within it, `split_once('.')` splits the text at the decimal point, returning `None` if there isn't one, and `trim_end_matches('0')` drops the trailing zeros. The loop header `for &x in values` takes each `&f64` apart, as `rows()` did. The function `signif()` rounds first, as R's `signif()` does: `{x:.3e}` writes `x` in scientific notation with 3 decimals, `5.916e4` for 59161, and `parse()` reads that back as 59160. R also switches its output to scientific notation, such as `1.2e-10`, when that takes less room, which `lmrs` never does.
 
-Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, as R's `sprintf("%.*f", places, x)` does, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns labels such as `[10,]` but left-aligns names such as `(Intercept)`, hence the `left_names` argument. Widths count characters with `chars().count()`, not bytes with `len()` (@sec-strings), so a column name with a letter such as `é` still lines up.
+Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, as R's `sprintf("%.*f", places, x)` does, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns numbers but left-aligns names such as `(Intercept)`, hence the `left_names` argument. Widths count characters with `chars().count()`, not bytes with `len()` (@sec-strings), so a column name with a letter such as `é` still lines up.
 
-The implementation of `Display` for `Matrix` lives here rather than in `src/matrix.rs`. A crate can implement a trait for any type it defines, in any of its modules (@sec-s3-traits), so all of the printing can sit in one file. Like R's `print()`, it shows each column to 7 significant digits. The function `print_fit()` follows `summary(lm())`, which gives the estimates and standard errors the same number of decimals and the t values at most 3. Its `boot` argument is an `Option<&[f64]>`, with a slice of bootstrap standard errors when there are some.
+The implementation of `Display` for `Matrix` lives here rather than in `src/matrix.rs`. A crate can implement a trait for any type it defines, in any of its modules (@sec-s3-traits), so all of the printing can sit in one file. Like R's `print()`, it shows each column to 7 significant digits, but it leaves out R's row and column labels and puts each row in brackets, the way a textbook writes a matrix. The function `print_fit()` follows `summary(lm())`, which gives the estimates and standard errors the same number of decimals and the t values at most 3. Its `boot` argument is an `Option<&[f64]>`, with a slice of bootstrap standard errors when there are some.
 
 With `Display` in place, a short `src/main.rs` can check the library against the R session at the start of the chapter:
 
@@ -1015,7 +1016,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 }
 ```
 
-The numbers match R's, and so does the layout, except that R printed the solution as a vector, `[1] -1.333333  1.083333`, where `lmrs` prints a one-column matrix. The last line is the error that R reported as "non-conformable arguments", here an `Err` value.
+The numbers match R's. The labels are left out because R's labels are subscripts, which count from 1: the 6 that `m[(1, 2)]` prints is the value R showed in row `[2,]` and column `[,3]`. R printed the solution as a vector, `[1] -1.333333  1.083333`, where `lmrs` prints a one-column matrix. The last line is the error that R reported as "non-conformable arguments", here an `Err` value.
 
 ## The program
 
