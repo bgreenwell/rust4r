@@ -22,8 +22,8 @@ is.vector(5)
 In Rust, a single number can't be indexed, because it isn't a collection of anything:
 
 ```{rust}
-#| label: rust-scalar
-#| error: true
+//| label: rust-scalar
+//| error: true
 let x = 5;
 println!("{}", x[0]);
 ```
@@ -42,7 +42,7 @@ length(x)
 ```
 
 ```{rust}
-#| label: rust-create
+//| label: rust-create
 let v = vec![10, 20, 30];
 println!("{:?}", v);
 println!("{}", v.len());
@@ -61,7 +61,7 @@ rep(7L, 3)
 ```
 
 ```{rust}
-#| label: rust-repeat
+//| label: rust-repeat
 println!("{:?}", vec![0.0; 3]);
 println!("{:?}", vec![7; 3]);
 ```
@@ -78,8 +78,8 @@ c(1, "a", TRUE)
 A Rust vector holds one type as well, but Rust doesn't convert numbers to text for you, so this mix is a compile error:
 
 ```{rust}
-#| label: rust-mixed
-#| error: true
+//| label: rust-mixed
+//| error: true
 let v = vec![1, "a"];
 println!("{:?}", v);
 ```
@@ -100,7 +100,7 @@ x[3]
 ```
 
 ```{rust}
-#| label: rust-index
+//| label: rust-index
 let v = vec![10, 20, 30];
 println!("{}", v[0]);
 println!("{}", v[2]);
@@ -116,8 +116,8 @@ x[4]
 Rust stops the program with a *panic*, its way of halting on a bug. This check stays on even in release builds, unlike the integer overflow check that @sec-types describes:
 
 ```{rust}
-#| label: rust-out-of-bounds
-#| error: true
+//| label: rust-out-of-bounds
+//| error: true
 let v = vec![10, 20, 30];
 println!("{}", v[3]);
 ```
@@ -125,7 +125,7 @@ println!("{}", v[3]);
 When a position might be out of range, use `get()` instead. It returns `Some(value)` when the position exists and `None` when it doesn't:
 
 ```{rust}
-#| label: rust-get
+//| label: rust-get
 let v = vec![10, 20, 30];
 println!("{:?}", v.get(2));
 println!("{:?}", v.get(3));
@@ -153,7 +153,7 @@ x[-1]
 ```
 
 ```{rust}
-#| label: rust-slice
+//| label: rust-slice
 let v = vec![10, 20, 30, 40];
 println!("{:?}", &v[1..3]);
 println!("{:?}", &v[1..]);
@@ -175,7 +175,7 @@ sum(x[2:3])
 A Rust function that takes a slice, written `&[i32]`, works the same way:
 
 ```{rust}
-#| label: rust-sum-slice
+//| label: rust-sum-slice
 fn total(values: &[i32]) -> i32 {
     let mut sum = 0;
     for value in values {
@@ -208,7 +208,7 @@ x * 2
 ```
 
 ```{rust}
-#| label: rust-double
+//| label: rust-double
 let v = vec![10, 20, 30];
 let mut doubled = Vec::new(); // a Vec<i32>, inferred from the push() below
 for value in v {
@@ -247,7 +247,7 @@ x
 ```
 
 ```{rust}
-#| label: rust-grow
+//| label: rust-grow
 let mut v = Vec::new();
 for i in 1..=3 {
     v.push(i * 10);

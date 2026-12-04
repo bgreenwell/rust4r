@@ -37,7 +37,7 @@ normal(0, 3) + normal(1, 4)
 In Rust, you implement the `Add` trait:
 
 ```{rust}
-#| label: rust-add
+//| label: rust-add
 use std::ops::Add;
 
 #[derive(Debug, Clone, Copy)]
@@ -102,7 +102,7 @@ The call `2 * normal(1, 3)` reached `Ops.normal()` even though its first operand
 In Rust, each order is a separate implementation, and the type in angle brackets after `Mul` names the right-hand operand. The `Add` implementation above left it out, which means the same type on both sides: `impl Add for Normal` is short for `impl Add<Normal> for Normal`. Here are the two orders for `Mul`:
 
 ```{rust}
-#| label: rust-mul
+//| label: rust-mul
 use std::ops::Mul;
 
 #[derive(Debug, Clone, Copy)]
@@ -170,7 +170,7 @@ Some operators, such as `=` and `&&`, have no trait and can't be overloaded [@ru
 Equality usually doesn't need hand-written code. Deriving `PartialEq` makes `==` compare two values field by field. For `f64` fields that comparison is exact, with the rounding caveats from @sec-types:
 
 ```{rust}
-#| label: rust-partial-eq
+//| label: rust-partial-eq
 #[derive(Debug, PartialEq)]
 struct Normal {
     mean: f64,

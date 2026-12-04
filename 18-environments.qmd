@@ -43,7 +43,7 @@ counter$count
 A Rust function gets the same power from a mutable reference (@sec-borrowing):
 
 ```{rust}
-#| label: rust-mut-struct
+//| label: rust-mut-struct
 struct Counter {
     count: i32,
 }
@@ -95,7 +95,7 @@ var(c(2, 4, 4, 5))
 The methods change fields with `<<-`, and `var()` confirms the result. In Rust, the accumulator is a struct, and the method that changes it takes `&mut self`:
 
 ```{rust}
-#| label: rust-running-stats
+//| label: rust-running-stats
 struct RunningStats {
     n: u32,
     mean: f64,
@@ -169,7 +169,7 @@ In Rust, `let t = s;` moves the accumulator (@sec-ownership), and `s` can't be u
 The type `Rc<T>` lets one value have several owners. Calling `Rc::new()` puts the value behind a pointer that counts its owners, and `Rc::clone()` adds an owner without copying the value:
 
 ```{rust}
-#| label: rust-rc
+//| label: rust-rc
 use std::rc::Rc;
 
 fn main() {
@@ -206,7 +206,7 @@ s$mean
 ```
 
 ```{rust}
-#| label: rust-rc-refcell
+//| label: rust-rc-refcell
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -246,8 +246,8 @@ In Rust, `s` and `t` own one accumulator, and values added through either one re
 A `RefCell` doesn't drop the borrowing rules from @sec-borrowing. It checks them when the program runs instead of when it compiles, and a violation panics:
 
 ```{rust}
-#| label: rust-refcell-panic
-#| error: true
+//| label: rust-refcell-panic
+//| error: true
 use std::cell::RefCell;
 
 fn main() {

@@ -21,10 +21,10 @@ knitr::opts_knit$set(root.dir = work_dir)
 # The capstone's module files, taken from the chunks in its chapter
 capstone_file <- function(path) {
   lines <- readLines(file.path(book_dir, "29-capstone.qmd"))
-  start <- which(lines == paste0("#| write: ", path))
+  start <- which(lines == paste0("//| write: ", path))
   end <- start + which(startsWith(lines[-seq_len(start)], "```"))[1]
   code <- lines[(start + 1):(end - 1)]
-  code[!startsWith(code, "#| ")]
+  code[!startsWith(code, "//| ")]
 }
 ```
 
@@ -45,14 +45,15 @@ Nothing in that arrangement is specific to C. A Rust function can take the C fun
 Here's a mean, written to be called from R. It's saved as `mean.rs` rather than run, because the program that runs it is R:
 
 ```{rust}
-#| label: rust-ffi-mean
-#| save: mean.rs
+//| label: rust-ffi-mean
+//| save: mean.rs
 use std::ffi::c_void;
 
 // An R object as compiled code sees it: a pointer to memory that R manages
 type Sexp = *mut c_void;
 
 // Functions from R's C API, defined in R's own library
+#[cfg_attr(windows, link(name = "R", kind = "raw-dylib"))]
 unsafe extern "C" {
     fn Rf_xlength(x: Sexp) -> isize;
     fn REAL(x: Sexp) -> *mut f64;
@@ -79,20 +80,24 @@ Most of this is new:
 
 - `type Sexp = *mut c_void;` gives a type a second name. The type is a *raw pointer*, `*mut`, to memory of unknown type, `c_void`. Raw pointers are C's pointers: unlike references, nothing checks what they point to or for how long. The Rust code never looks inside a `Sexp`; it only hands it to R's functions.
 - `unsafe extern "C" { ... }` declares functions written in another language and called with C's conventions, here three functions from R's C API. The declarations copy the signatures in R's header files, with `isize` for R's length type and `*mut f64` for `double *`.
+- `#[cfg_attr(windows, ...)]` applies the attribute in the parentheses only when compiling for Windows. There, the linker needs an *import library*, a file that lists the functions in R's library, `R.dll`, and R doesn't include one. The `link` attribute names R's library, and `kind = "raw-dylib"` has the compiler generate the import library itself [@rust-reference].
 - `unsafe { ... }` marks code that the compiler can't check. Calling a function declared in an `extern` block is one example, since the compiler can't see what the function does. Inside the block, the programmer vouches for the rules the compiler would otherwise enforce; the borrow checker still runs [@rustbook, sec. 20.1].
 - `pub extern "C" fn` gives `rust_mean()` C's calling convention, and `#[unsafe(no_mangle)]` keeps its name as written. By default, the compiler encodes extra information in function names, which would hide `rust_mean` from `.Call()`.
 - `std::slice::from_raw_parts(data, n)` turns the address of R's data and its length into a slice, `&[f64]`, without copying anything. From there, the function is ordinary Rust from @sec-iterators.
 
 The empty-vector case shows what `unsafe` asks of you. The function `from_raw_parts()` requires a properly aligned address even for a slice of length zero [@rust-std], and `REAL()` of an empty vector doesn't return one: R 4.5 returns the number 1, a placeholder that points to nothing. Without the check, the optimized library built below still returns `NaN` for an empty vector, so the bug would go unnoticed, while a debug build, which checks the rule, aborts the R session with "unsafe precondition(s) violated". Calling `REAL()` before the check matters too, since it's what raises an R error for a vector of the wrong type; a version that skipped it for empty vectors would return `NaN` for `integer()`. Finding rules like these and keeping them is the job `unsafe` hands to the programmer. Rust programmers usually record that reasoning in a `// SAFETY:` comment above each `unsafe` block.
 
-R compiles and loads the library. The command `rustc --crate-type=cdylib` builds a shared library for other languages to call instead of a program, and `-l R` links it against R's own library, which defines the API functions:
+R compiles and loads the library. The command `rustc --crate-type=cdylib` builds a shared library for other languages to call instead of a program. On macOS and Linux, `-l R` links it against R's own library, which defines the API functions; on Windows, the `link` attribute does that job:
 
 ```{r}
 #| label: r-ffi-build
 build_rust <- function(file) {
   lib <- sub("\\.rs$", .Platform$dynlib.ext, file)
-  system2("rustc", c("--edition=2024", "--crate-type=cdylib", "-O",
-                     "-L", R.home("lib"), "-l", "R", "-o", lib, file))
+  link <- if (.Platform$OS.type != "windows") {
+    c("-L", R.home("lib"), "-l", "R")
+  }
+  system2("rustc", c("--edition=2024", "--crate-type=cdylib", "-O", link,
+                     "-o", lib, file))
   lib
 }
 
@@ -102,7 +107,7 @@ dyn.load(build_rust("mean.rs"))
 mean(numeric())
 ```
 
-The `-O` flag turns on optimization, as `cargo build --release` does. The value of `.Platform$dynlib.ext` is the extension R expects for a shared library on the current platform, `.so` on macOS and Linux and `.dll` on Windows [@r-exts, sec. 5.3]. Calling `dyn.load()` loads the library into the session, and `.Call()` finds `rust_mean` in it by name. The `rustc` command works on macOS. On Linux, it needs an R built as a shared library, with `libR.so` in `R.home("lib")`, and on Windows, R's library is `R.dll`, in a different directory. Packages leave all of this to R's build tools, as the last part of the chapter shows.
+The `-O` flag turns on optimization, as `cargo build --release` does. On Windows, the `if` returns `NULL`, which `c()` drops, so `rustc` gets no `-l R`. The value of `.Platform$dynlib.ext` is the extension R expects for a shared library on the current platform, `.so` on macOS and Linux and `.dll` on Windows [@r-exts, sec. 5.3]. Calling `dyn.load()` loads the library into the session, and `.Call()` finds `rust_mean` in it by name. On Linux, `-l R` needs an R built as a shared library, with `libR.so` in `R.home("lib")`. Packages leave all of this to R's build tools, as the last part of the chapter shows.
 
 ## Passing values and errors between R and Rust
 
@@ -117,12 +122,13 @@ A new R object also needs protecting from R's garbage collector while the functi
 An integer `NA` is stored as the smallest 32-bit integer, so Rust code that reads R's integers sees an ordinary number. R's `INTEGER()`, the integer counterpart of `REAL()`, gives the address of an integer vector's data, which `from_raw_parts()` turns into a slice of `i32`. This function sums one, and the R code after it calls the function on a vector with an `NA`:
 
 ```{rust}
-#| label: rust-ffi-ints
-#| save: ints.rs
+//| label: rust-ffi-ints
+//| save: ints.rs
 # use std::ffi::c_void;
 #
 # type Sexp = *mut c_void;
 #
+#[cfg_attr(windows, link(name = "R", kind = "raw-dylib"))]
 unsafe extern "C" {
     fn Rf_xlength(x: Sexp) -> isize;
     fn INTEGER(x: Sexp) -> *mut i32;
@@ -160,13 +166,14 @@ Doubles are kinder. A double `NA` is a `NaN` with a particular bit pattern (@sec
 A string in an R character vector carries an encoding, and it isn't always UTF-8 (@sec-strings). Rust's `&str` must be UTF-8, so the conversion happens on the way in: `Rf_translateCharUTF8()` returns the UTF-8 version of any R string, as a C string, which ends with a zero byte [@r-exts, sec. 5.15]. This function returns the number of bytes Rust receives:
 
 ```{rust}
-#| label: rust-ffi-text
-#| save: text.rs
+//| label: rust-ffi-text
+//| save: text.rs
 use std::ffi::{CStr, c_char};
 # use std::ffi::c_void;
 #
 # type Sexp = *mut c_void;
 
+#[cfg_attr(windows, link(name = "R", kind = "raw-dylib"))]
 unsafe extern "C" {
     fn STRING_ELT(x: Sexp, i: isize) -> Sexp;
     fn Rf_translateCharUTF8(x: Sexp) -> *const c_char;
@@ -383,8 +390,8 @@ for (f in c("src/matrix.rs", "src/solve.rs", "src/ols.rs")) {
 The file `lib.rs` replaces the example function with one of its own:
 
 ```{rust}
-#| label: rust-package-lib
-#| save: lmrs/src/rust/src/lib.rs
+//| label: rust-package-lib
+//| save: lmrs/src/rust/src/lib.rs
 use extendr_api::prelude::*;
 
 mod matrix;

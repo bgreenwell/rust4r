@@ -32,6 +32,7 @@ knitr::knit_engines$set(rust_demo = function(options) {
   dir.create(dir)
   src <- file.path(dir, "main.rs")
   exe <- file.path(dir, "main")
+  if (.Platform$OS.type == "windows") exe <- paste0(exe, ".exe")
   writeLines(options$code, src)
   out <- system2("rustc", c("--edition=2024", "-o", exe, src),
                  stdout = TRUE, stderr = TRUE)
@@ -62,7 +63,6 @@ The engine that runs this book's examples is a longer version of the same functi
 - Lines that start with a `#` followed by a space are compiled but not displayed, so an example can repeat setup code from an earlier one without showing it. The convention comes from rustdoc and from mdBook, which builds the Rust book.
 - A compile error or a panic stops the render, unless the chunk sets `error: true`, in which case the message is the output.
 - Chunks that use crates are built with Cargo, in a project whose `Cargo.toml` and `Cargo.lock` fix the crates' versions (@sec-crates).
-- It names the program with `.exe` on Windows.
 
 **rextendr** offers another route [@rextendr]. Loading it adds two engines: `extendrsrc`, which compiles a chunk of `#[extendr]` functions and makes them available to later R chunks, and `extendr`, which evaluates a Rust expression and returns its value to R. Both build with extendr, as @sec-extending-r does, so they suit code that R calls, not standalone programs.
 
@@ -74,4 +74,4 @@ The book is a Quarto project, and its source is at <https://github.com/bgreenwel
 quarto render
 ```
 
-Quarto saves each chapter's results in `_freeze/` and runs a chapter's code again only when its source changes. Delete `_freeze/` to run every example again, for example after updating R or Rust. (The libraries @sec-extending-r builds by hand need macOS, or Linux with an R built as a shared library.) A build that starts from an empty `_freeze/` and finishes is a test that every example in the book still works.
+Quarto saves each chapter's results in `_freeze/` and runs a chapter's code again only when its source changes. Delete `_freeze/` to run every example again, for example after updating R or Rust. (On Linux, the libraries @sec-extending-r builds by hand need an R built as a shared library.) A build that starts from an empty `_freeze/` and finishes is a test that every example in the book still works.

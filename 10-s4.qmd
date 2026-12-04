@@ -46,7 +46,7 @@ One call skips the check. With no slot values at all, `new("Normal")` returns an
 Rust has no validity functions. The rule goes in the constructor, which returns a `Result` instead of a `Normal`:
 
 ```{rust}
-#| label: rust-fallible
+//| label: rust-fallible
 #[derive(Debug)]
 struct Normal {
     mean: f64,
@@ -76,7 +76,7 @@ Writing the test as `sd > 0.0` also rejects `NaN`, because `>` is false whenever
 The caller gets the value out the same ways as with an `Option`:
 
 ```{rust}
-#| label: rust-fallible-use
+//| label: rust-fallible-use
 # #[derive(Debug)]
 # struct Normal {
 #     mean: f64,
@@ -121,8 +121,8 @@ The broken object lives on until something calls `validObject()`, which R doesn'
 Rust closes that gap with privacy. Fields are private to the module that defines the struct unless marked `pub`. Put the struct in a module, make the struct and its methods public but not its fields, and code outside the module can create a `Normal` only through `new()` and can't change its fields at all:
 
 ```{rust}
-#| label: rust-private-fields
-#| error: true
+//| label: rust-private-fields
+//| error: true
 mod distributions {
     pub struct Normal {
         mean: f64,

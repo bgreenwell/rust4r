@@ -23,7 +23,7 @@ nchar(x)
 Rust has two types, and the comments mark which is which:
 
 ```{rust}
-#| label: rust-string-types
+//| label: rust-string-types
 let greeting = "hello"; // a &str: text built into the program
 let mut owned = String::from("hello"); // a String: text the program owns
 owned.push_str(", world");
@@ -42,7 +42,7 @@ R has only one kind of string, and it never changes. In R, `paste0(x, ", world")
 A function that only reads text should take a `&str`. It then accepts a string literal and a `String` alike, just as `total()` in @sec-vectors accepts a whole vector or a slice of one:
 
 ```{rust}
-#| label: rust-str-argument
+//| label: rust-str-argument
 fn shout(text: &str) -> String {
     text.to_uppercase()
 }
@@ -71,7 +71,7 @@ paste0(name, " wrote the first program in ", year)
 Rust's `format!` takes the same template as `println!` but returns the text as a `String` instead of printing it:
 
 ```{rust}
-#| label: rust-build
+//| label: rust-build
 let name = "Ada";
 let year = 1843;
 let note = format!("{name} wrote the first program in {year}");
@@ -93,7 +93,7 @@ toupper(s)
 ```
 
 ```{rust}
-#| label: rust-ops
+//| label: rust-ops
 let s = "  Hello, World  ";
 println!("{}", s.trim());
 println!("{}", s.contains("World"));
@@ -118,7 +118,7 @@ strsplit("a,b,c", ",", fixed = TRUE)
 ```
 
 ```{rust}
-#| label: rust-split
+//| label: rust-split
 for part in "a,b,c".split(",") {
     println!("{part}");
 }
@@ -139,7 +139,7 @@ toupper(fruits)
 ```
 
 ```{rust}
-#| label: rust-vector-strings
+//| label: rust-vector-strings
 let fruits = vec!["apple", "kiwi"];
 let mut upper = Vec::new();
 for fruit in fruits {
@@ -161,7 +161,7 @@ nchar("café", type = "bytes")
 ```
 
 ```{rust}
-#| label: rust-len
+//| label: rust-len
 let word = "café";
 println!("{}", word.len());
 println!("{}", word.chars().count());
@@ -185,7 +185,7 @@ substr("café", 1, 3)
 ```
 
 ```{rust}
-#| label: rust-slice
+//| label: rust-slice
 let word = "café";
 println!("{}", &word[0..3]);
 ```
@@ -193,8 +193,8 @@ println!("{}", &word[0..3]);
 The range counts bytes, not characters. Here that makes no difference, because `c`, `a`, and `f` take one byte each. A range that ends in the middle of `é` fails:
 
 ```{rust}
-#| label: rust-slice-panic
-#| error: true
+//| label: rust-slice-panic
+//| error: true
 let word = "café";
 println!("{}", &word[0..4]);
 ```

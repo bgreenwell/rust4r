@@ -52,8 +52,8 @@ Here `total()` only reads its argument, so it copies nothing. Because `double_fi
 In Rust, assigning a vector to another variable moves it:
 
 ```{rust}
-#| label: rust-move
-#| error: true
+//| label: rust-move
+//| error: true
 let x = vec![1.0, 2.0, 3.0];
 let y = x;
 println!("{:?}", y);
@@ -79,7 +79,7 @@ R's `y <- x` and Rust's `let y = x;` are both cheap, because neither copies the 
 When you want two independent vectors, ask for a copy:
 
 ```{rust}
-#| label: rust-clone
+//| label: rust-clone
 let x = vec![1.0, 2.0, 3.0];
 let mut y = x.clone();
 y[0] = 10.0;
@@ -96,8 +96,8 @@ The bigger difference is where the copies are visible. R needs `tracemem()` beca
 Passing a vector to a function moves it, too:
 
 ```{rust}
-#| label: rust-move-function
-#| error: true
+//| label: rust-move-function
+//| error: true
 fn total(values: Vec<f64>) -> f64 {
     let mut sum = 0.0;
     for i in 0..values.len() {
@@ -140,7 +140,7 @@ x
 R copies the vector once, at the first change inside `clamp()`. A Rust function can take ownership, change the value, and hand it back:
 
 ```{rust}
-#| label: rust-clamp
+//| label: rust-clamp
 fn clamp(mut values: Vec<f64>, lower: f64, upper: f64) -> Vec<f64> {
     for i in 0..values.len() {
         if values[i] < lower {
@@ -171,7 +171,7 @@ R code changes a variable with `x <- f(x)`, and a Rust function that takes owner
 Numbers don't move:
 
 ```{rust}
-#| label: rust-copy
+//| label: rust-copy
 #[derive(Debug, Clone, Copy)]
 struct Normal {
     mean: f64,
@@ -194,8 +194,8 @@ Integers, floating-point numbers, booleans, and characters implement the `Copy` 
 A struct with a `String` or a `Vec` field can't be `Copy`:
 
 ```{rust}
-#| label: rust-copy-error
-#| error: true
+//| label: rust-copy-error
+//| error: true
 #[derive(Clone, Copy)]
 struct Sample {
     name: String,

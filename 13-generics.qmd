@@ -42,7 +42,7 @@ Nothing in `describe()` says what `x` must be. That's flexible, and it means a w
 @sec-s3-traits wrote the Rust version with `impl Distribution` as the argument type. That's shorthand for a *generic function*, one with a type parameter:
 
 ```{rust}
-#| label: rust-type-parameter
+//| label: rust-type-parameter
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -93,8 +93,8 @@ fn main() {
 The long form says something the short form can't. When two arguments share one type parameter, they must have the same type:
 
 ```{rust}
-#| label: rust-same-type
-#| error: true
+//| label: rust-same-type
+//| error: true
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -168,7 +168,7 @@ for (dist in dists) {
 A Rust `Vec` holds one type, so a vector of mixed distributions needs a type that covers all of them. That type is `Box<dyn Distribution>`:
 
 ```{rust}
-#| label: rust-dyn
+//| label: rust-dyn
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -226,7 +226,7 @@ Each call to `dist.mean()` is now dispatched at runtime. The trait object carrie
 A function can take a trait object as an argument too, through a reference: `&dyn Distribution`. Here's @sec-multiple-dispatch's `sum_moments()` rewritten that way, so it accepts any two elements of a mixed vector:
 
 ```{rust}
-#| label: rust-dyn-argument
+//| label: rust-dyn-argument
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -293,8 +293,8 @@ Not every trait can be used as a trait object. The rules are called *dyn compati
 What a trait object adds over S3 is a check on what goes in. Only a type that implements the trait can become a `Box<dyn Distribution>`:
 
 ```{rust}
-#| label: rust-dyn-guard
-#| error: true
+//| label: rust-dyn-guard
+//| error: true
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -353,8 +353,8 @@ A list of S3 objects that all have methods for the same generics works like a ve
 A trait can be implemented for every type that meets a bound at once, using a type parameter in the `impl` itself, a *generic implementation*. This is how @sec-multiple-dispatch's general case would be written: an `Add` for a `Normal` and any distribution, returning `Moments`. Adding a specific `Add` for two normals alongside it fails:
 
 ```{rust}
-#| label: rust-overlap
-#| error: true
+//| label: rust-overlap
+//| error: true
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;

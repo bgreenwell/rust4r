@@ -23,7 +23,7 @@ length(sd)
 Rust's `HashMap` maps keys to values:
 
 ```{rust}
-#| label: rust-hashmap
+//| label: rust-hashmap
 use std::collections::HashMap;
 
 fn main() {
@@ -61,7 +61,7 @@ table(outcomes)
 In Rust, counting is a loop over the values with a map from each value to its count:
 
 ```{rust}
-#| label: rust-count
+//| label: rust-count
 use std::collections::BTreeMap;
 
 fn main() {
@@ -100,7 +100,7 @@ tapply(temp, month, mean)
 In Rust, a map from each group to a vector of its values does what `split()` does, and a loop over the map does what `tapply()` does:
 
 ```{rust}
-#| label: rust-group
+//| label: rust-group
 use std::collections::BTreeMap;
 
 fn main() {
@@ -140,7 +140,7 @@ setdiff(a, b)
 Rust has set types, which hold each value at most once:
 
 ```{rust}
-#| label: rust-sets
+//| label: rust-sets
 use std::collections::BTreeSet;
 
 fn main() {
@@ -165,7 +165,7 @@ unique(c(3, 1, 3, 2, 1))
 ```
 
 ```{rust}
-#| label: rust-unique
+//| label: rust-unique
 use std::collections::HashSet;
 
 fn main() {
@@ -199,7 +199,7 @@ mean(days$ozone, na.rm = TRUE)
 ```
 
 ```{rust}
-#| label: rust-rows
+//| label: rust-rows
 struct Day {
     month: u32,
     temp: f64,

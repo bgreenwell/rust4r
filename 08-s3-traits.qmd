@@ -45,7 +45,7 @@ variance(dist)
 In Rust, the methods are declared together in a trait, and an `impl` block provides them for one type:
 
 ```{rust}
-#| label: rust-trait
+//| label: rust-trait
 trait Distribution {
     fn mean(&self) -> f64;
     fn variance(&self) -> f64;
@@ -108,8 +108,8 @@ variance(u)
 R accepted the class and its one method, and the gap only showed up when `variance(u)` ran. The same omission in Rust is a compile error, even though the program never calls `variance()`:
 
 ```{rust}
-#| label: rust-uniform-incomplete
-#| error: true
+//| label: rust-uniform-incomplete
+//| error: true
 trait Distribution {
     fn mean(&self) -> f64;
     fn variance(&self) -> f64;
@@ -153,7 +153,7 @@ describe(uniform(0, 6))
 In Rust, a function says in its signature that it accepts any type implementing `Distribution`. The trait and `Normal` are the same as before, compiled but not shown:
 
 ```{rust}
-#| label: rust-describe
+//| label: rust-describe
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;
@@ -223,7 +223,7 @@ std_dev(uniform(0, 6))
 A Rust trait can give a method a body, and every type that implements the trait gets that method without writing it:
 
 ```{rust}
-#| label: rust-default-method
+//| label: rust-default-method
 trait Distribution {
     fn mean(&self) -> f64;
     fn variance(&self) -> f64;

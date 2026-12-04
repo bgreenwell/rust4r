@@ -20,7 +20,7 @@ Filter(function(v) abs(v) > cutoff, z)
 ```
 
 ```{rust}
-#| label: rust-capture
+//| label: rust-capture
 let cutoff = 1.96;
 let z: Vec<f64> = vec![0.5, -2.3, 1.0, 2.8];
 let extreme: Vec<f64> =
@@ -67,7 +67,7 @@ cube(2)
 ```
 
 ```{rust}
-#| label: rust-factory
+//| label: rust-factory
 fn power(exp: i32) -> impl Fn(f64) -> f64 {
     move |x| x.powi(exp)
 }
@@ -88,8 +88,8 @@ Two pieces are new:
 Without `move`, the closure would borrow `exp`, which belongs to `power()` and is dropped when `power()` returns:
 
 ```{rust}
-#| label: rust-factory-no-move
-#| error: true
+//| label: rust-factory-no-move
+//| error: true
 fn power(exp: i32) -> impl Fn(f64) -> f64 {
     |x| x.powi(exp)
 }
@@ -120,7 +120,7 @@ c(mean(x), median(x))
 The outlier pulls the mean to 2.9, while the maximum likelihood estimate, 1.05, stays near the median. In Rust, the factory owns the data, and the optimizer is a short golden-section search:
 
 ```{rust}
-#| label: rust-mle
+//| label: rust-mle
 fn make_nll(data: Vec<f64>) -> impl Fn(f64) -> f64 {
     move |m| {
         let mut total = 0.0;
@@ -185,7 +185,7 @@ counter()
 ```
 
 ```{rust}
-#| label: rust-counter
+//| label: rust-counter
 fn make_counter() -> impl FnMut() -> i32 {
     let mut count = 0;
     move || {
@@ -216,8 +216,8 @@ The traits nest. Every closure implements `FnOnce`, and one that implements `Fn`
 A closure that moves a captured value out implements only `FnOnce`, and calling it twice doesn't compile:
 
 ```{rust}
-#| label: rust-fn-once
-#| error: true
+//| label: rust-fn-once
+//| error: true
 let text = String::from("hello");
 let take = move || text;
 println!("{}", take());
@@ -242,7 +242,7 @@ calls
 Because `minimize()` asks for `Fn`, it rejects the same closure written in Rust. The compiler "expected a closure that implements the `Fn` trait, but this closure only implements `FnMut`", and it points at the line that changes `calls`. Asking for `FnMut` instead lets `minimize()` take both kinds, since every `Fn` closure is also an `FnMut`. The argument needs `mut`, because calling an `FnMut` closure changes it. The factory and the body of `minimize()` are the same as before, compiled but not shown:
 
 ```{rust}
-#| label: rust-count-calls
+//| label: rust-count-calls
 # fn make_nll(data: Vec<f64>) -> impl Fn(f64) -> f64 {
 #     move |m| {
 #         let mut total = 0.0;
@@ -303,7 +303,7 @@ ignore_it(stop("never evaluated"))
 Rust evaluates every argument before the call, so an expensive or failing argument is evaluated even if the function doesn't need it. The way to delay work is to pass a closure, which runs only if it's called. `unwrap_or()` from @sec-missingness takes a value, and `unwrap_or_else()` takes a closure:
 
 ```{rust}
-#| label: rust-unwrap-or-else
+//| label: rust-unwrap-or-else
 fn fallback() -> f64 {
     println!("computing the fallback");
     0.0

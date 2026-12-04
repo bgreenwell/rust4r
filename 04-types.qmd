@@ -23,7 +23,7 @@ typeof("a")
 ```
 
 ```{rust}
-#| label: rust-print-type
+//| label: rust-print-type
 fn print_type<T>(_: T) {
     println!("{}", std::any::type_name::<T>());
 }
@@ -50,7 +50,7 @@ Defining `print_type()` takes syntax that later chapters cover. You can treat th
 Most of the time you don't write types at all. The compiler infers them, and you can add an annotation or a literal suffix when you want something other than the default:
 
 ```{rust}
-#| label: rust-annotations
+//| label: rust-annotations
 let a = 1; // i32, the default for integer literals
 let b: i64 = 1; // annotated
 let c = 1_u8; // suffix: an 8-bit unsigned integer
@@ -61,7 +61,7 @@ println!("{a} {b} {c} {d}");
 Inference looks at how a variable is used, not only at the line that creates it. In this Rust program, `total` starts as a bare `0`, but adding an `i64` to it later settles its type as `i64`. The `print_type()` helper from before is compiled but not shown:
 
 ```{rust}
-#| label: rust-inference
+//| label: rust-inference
 # fn print_type<T>(_: T) {
 #     println!("{}", std::any::type_name::<T>());
 # }
@@ -114,7 +114,7 @@ R's integers are 32-bit signed integers and its doubles are 64-bit IEEE 754 floa
 ```
 
 ```{rust}
-#| label: rust-limits
+//| label: rust-limits
 println!("{}", i32::MAX);
 println!("{:e}", f64::EPSILON);
 ```
@@ -132,7 +132,7 @@ writeBin(NA_integer_, raw())
 ```
 
 ```{rust}
-#| label: rust-i32-min
+//| label: rust-i32-min
 println!("{}", i32::MIN);
 println!("{:02x?}", i32::MIN.to_le_bytes());
 ```
@@ -156,8 +156,8 @@ TRUE + TRUE
 Rust doesn't convert for you. Passing an `i32` to a function that expects an `f64` is a compile error:
 
 ```{rust}
-#| label: rust-mismatch
-#| error: true
+//| label: rust-mismatch
+//| error: true
 fn half(x: f64) -> f64 {
     x / 2.0
 }
@@ -171,7 +171,7 @@ fn main() {
 The error says what it expected, what it found, and how to fix it. Writing `n + 1.5` fails the same way, with a longer message about `i32` not supporting addition with a float. To mix types, you convert explicitly:
 
 ```{rust}
-#| label: rust-convert
+//| label: rust-convert
 let n: i32 = 1;
 let x = f64::from(n) + 1.5;
 let y = n as f64 + 1.5;
@@ -199,7 +199,7 @@ The `/` operator means different things in the two languages. Here are division 
 ```
 
 ```{rust}
-#| label: rust-division
+//| label: rust-division
 println!("{}", 7 / 2);
 println!("{}", 7.0 / 2.0);
 println!("{}", -7 / 2);
@@ -228,8 +228,8 @@ Add one to the largest integer and R returns `NA` with a warning:
 Rust stops the program with a *panic*:
 
 ```{rust}
-#| label: rust-overflow-panic
-#| error: true
+//| label: rust-overflow-panic
+//| error: true
 fn add_one(x: i32) -> i32 {
     x + 1
 }
@@ -244,8 +244,8 @@ A panic means the program reached a state its author didn't plan for, and Rust w
 The `add_one()` function is there to hide the value from the compiler. If the compiler can see the overflow, it rejects the program before it runs:
 
 ```{rust}
-#| label: rust-overflow-const
-#| error: true
+//| label: rust-overflow-const
+//| error: true
 let x = i32::MAX + 1;
 println!("{x}");
 ```
@@ -253,7 +253,7 @@ println!("{x}");
 The panic depends on how the program is built. The examples in this book are compiled in debug mode, the default for `cargo build` and `cargo run`. Debug builds check every integer operation for overflow. A release build (`cargo build --release`) drops most of these checks for speed, so the same addition silently wraps around to `i32::MIN` [@rustbook, sec. 3.2]. Division keeps its checks: dividing by zero, or dividing `i32::MIN` by -1, panics in every build. Code that relies on wrapping or on a panic is a bug. If overflow is possible, say what should happen:
 
 ```{rust}
-#| label: rust-overflow-methods
+//| label: rust-overflow-methods
 let big = i32::MAX;
 println!("{:?}", big.checked_add(1));
 println!("{}", big.wrapping_add(1));
@@ -291,7 +291,7 @@ Rust separates conversions that can't fail from those that can. The `as` keyword
 Here are the Rust conversions, plus one `as` cast between two integer types:
 
 ```{rust}
-#| label: rust-as
+//| label: rust-as
 println!("{}", 3.9_f64 as i32);
 println!("{}", -3.9_f64 as i32);
 println!("{}", 3e9_f64 as i32);
@@ -318,7 +318,7 @@ c(1 / 0, -1 / 0, 0 / 0)
 ```
 
 ```{rust}
-#| label: rust-float
+//| label: rust-float
 let x: f64 = 0.1 + 0.2;
 println!("{}", x == 0.3);
 println!("{}", (x - 0.3).abs() < 1.5e-8);

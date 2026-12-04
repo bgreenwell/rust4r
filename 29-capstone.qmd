@@ -79,8 +79,8 @@ R's `lm()` doesn't fit the model this way. It uses a QR decomposition of `x`, wh
 The package is a library with a small program on top, the layout @sec-crates described. The file `src/lib.rs` is the root of a library crate, here named `lmrs`, and `src/main.rs` is a binary crate that uses the library through paths such as `lmrs::matrix::Matrix`, as any other crate would. The library's root declares its modules and does nothing else:
 
 ```{rust}
-#| label: rust-capstone-lib
-#| write: src/lib.rs
+//| label: rust-capstone-lib
+//| write: src/lib.rs
 //! Matrices, least squares, and printing like R.
 
 pub mod boot;
@@ -110,8 +110,8 @@ To build it yourself, make a project with `cargo new lmrs` (@sec-setup), which n
 The file `src/matrix.rs` defines `Matrix`, which keeps its numbers in one `Vec`, column by column as R does, along with its dimensions. The fields are private (@sec-s4), so a `Matrix` can come only from `new()` or the other functions here, and they all keep the length of `data` equal to `nrow * ncol`:
 
 ```{rust}
-#| label: rust-capstone-matrix
-#| write: src/matrix.rs
+//| label: rust-capstone-matrix
+//| write: src/matrix.rs
 use std::error::Error;
 use std::fmt;
 use std::ops::{Index, IndexMut};
@@ -381,8 +381,8 @@ In R, `*` multiplies matrices element by element, and the matrix product has an 
 The file `src/solve.rs` has the two functions that least squares needs. They're free functions, as `chol()` and `solve()` are in R, and they use only the public side of `Matrix`, its methods and its indexing:
 
 ```{rust}
-#| label: rust-capstone-solve
-#| write: src/solve.rs
+//| label: rust-capstone-solve
+//| write: src/solve.rs
 use crate::matrix::{Matrix, MatrixError};
 
 /// `chol(a)` in R: the upper-triangular `u` with `t(u) %*% u == a`, for a
@@ -514,8 +514,8 @@ Then `solve()` uses the factor twice. Since `a` is `t(u) %*% u`, solving `a %*% 
 The file `src/ols.rs` fits the model. Its `fit()` follows the R code at the start of the chapter step by step, and a `Fit` holds the estimates and fit statistics that `summary(lm())` prints:
 
 ```{rust}
-#| label: rust-capstone-ols
-#| write: src/ols.rs
+//| label: rust-capstone-ols
+//| write: src/ols.rs
 use crate::matrix::{Matrix, MatrixError};
 use crate::solve::solve;
 
@@ -644,9 +644,9 @@ apply(coefs, 1, sd)
 ```
 
 ```{rust}
-#| label: rust-capstone-distributions
-#| write: src/distributions.rs
-#| echo: false
+//| label: rust-capstone-distributions
+//| write: src/distributions.rs
+//| echo: false
 use std::fmt;
 
 /// A random variable's mean and variance, with a default standard deviation.
@@ -717,8 +717,8 @@ impl rand::distr::Distribution<f64> for Normal {
 The file `src/boot.rs` does the same. As in @sec-concurrency, I split the refits across four tasks that `rayon` runs in parallel, each with its own seeded generator:
 
 ```{rust}
-#| label: rust-capstone-boot
-#| write: src/boot.rs
+//| label: rust-capstone-boot
+//| write: src/boot.rs
 use crate::matrix::{Matrix, MatrixError};
 use crate::ols::fit;
 use rand::rngs::StdRng;
@@ -834,8 +834,8 @@ The tests at the bottom bring back the running class. They simulate data with kn
 The file `src/report.rs` prints matrices and fits the way R does:
 
 ```{rust}
-#| label: rust-capstone-report
-#| write: src/report.rs
+//| label: rust-capstone-report
+//| write: src/report.rs
 use crate::matrix::Matrix;
 use crate::ols::Fit;
 use std::fmt;
@@ -992,9 +992,9 @@ The implementation of `Display` for `Matrix` lives here rather than in `src/matr
 With `Display` in place, a short `src/main.rs` can check the library against the R session at the start of the chapter:
 
 ```{rust}
-#| label: rust-capstone-demo
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-capstone-demo
+//| cargo: true
+//| filename: src/main.rs
 use lmrs::matrix::Matrix;
 use lmrs::solve::{chol, solve};
 use std::error::Error;
@@ -1022,11 +1022,11 @@ The numbers match R's, and so does the layout, except that R printed the solutio
 Finally, `src/main.rs` reads the arguments and the file, builds the design matrix, and prints the fit:
 
 ```{rust}
-#| label: rust-capstone-main
-#| cargo: true
-#| filename: src/main.rs
-#| bin: lmrs
-#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind"]
+//| label: rust-capstone-main
+//| cargo: true
+//| filename: src/main.rs
+//| bin: lmrs
+//| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind"]
 use clap::Parser;
 use lmrs::boot::boot_se;
 use lmrs::matrix::Matrix;
@@ -1157,11 +1157,11 @@ The function `read_complete()` finds each column by its header, as @sec-cli did.
 Asking for 2,000 bootstrap resamples adds a column:
 
 ```{rust}
-#| label: rust-capstone-boot-run
-#| cargo: rerun
-#| bin: lmrs
-#| echo: false
-#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind", --boot, "2000"]
+//| label: rust-capstone-boot-run
+//| cargo: rerun
+//| bin: lmrs
+//| echo: false
+//| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wind", --boot, "2000"]
 // run again with --boot 2000
 ```
 
@@ -1170,24 +1170,24 @@ The bootstrap standard errors differ from R's, because the generators differ, bu
 A misspelled column ends with the error from `ok_or()` and a status of 1:
 
 ```{rust}
-#| label: rust-capstone-error
-#| cargo: rerun
-#| bin: lmrs
-#| echo: false
-#| error: true
-#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wnd"]
+//| label: rust-capstone-error
+//| cargo: rerun
+//| bin: lmrs
+//| echo: false
+//| error: true
+//| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Wnd"]
 // run again with a misspelled column
 ```
 
 Naming the same predictor twice makes `crossprod(x)` singular, and `chol()` says so:
 
 ```{rust}
-#| label: rust-capstone-collinear
-#| cargo: rerun
-#| bin: lmrs
-#| echo: false
-#| error: true
-#| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Temp"]
+//| label: rust-capstone-collinear
+//| cargo: rerun
+//| bin: lmrs
+//| echo: false
+//| error: true
+//| args: [data/airquality.csv, -r, Ozone, -p, "Temp,Temp"]
 // run again with a repeated predictor
 ```
 
@@ -1198,10 +1198,10 @@ R's `lm()` handles that case differently. A formula merges a repeated term into 
 With `--lib`, `cargo test` runs the library's tests, which are all of the tests, since the binary has none:
 
 ```{rust}
-#| label: rust-capstone-test
-#| cargo: test
-#| cargo_args: [--lib]
-#| echo: false
+//| label: rust-capstone-test
+//| cargo: test
+//| cargo_args: [--lib]
+//| echo: false
 // test the project as it stands
 ```
 

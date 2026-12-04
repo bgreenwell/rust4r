@@ -65,7 +65,7 @@ u + n
 In Rust, each pair is an implementation of `Add`, with the right-hand type as the trait's type parameter, as in @sec-operators. The `Output` type differs from pair to pair:
 
 ```{rust}
-#| label: rust-add-pairs
+//| label: rust-add-pairs
 use std::ops::Add;
 
 #[derive(Debug, Clone, Copy)]
@@ -158,7 +158,7 @@ Multiple dispatch on runtime classes has no direct equivalent in Rust. When you 
 When the answer only needs what every distribution provides, multiple dispatch isn't needed. Means and variances add for independent variables, so one function covers every pair, using the `Distribution` trait from @sec-s3-traits (compiled but not shown here):
 
 ```{rust}
-#| label: rust-sum-moments
+//| label: rust-sum-moments
 # trait Distribution {
 #     fn mean(&self) -> f64;
 #     fn variance(&self) -> f64;

@@ -22,7 +22,7 @@ length(lines)
 In Rust, `fs::read_to_string()` reads it into one `String`, and `lines()` splits that into lines as they're needed:
 
 ```{rust}
-#| label: rust-read-to-string
+//| label: rust-read-to-string
 use std::error::Error;
 use std::fs;
 
@@ -47,8 +47,8 @@ readLines("data/missing.csv")
 ```
 
 ```{rust}
-#| label: rust-missing-file
-#| error: true
+//| label: rust-missing-file
+//| error: true
 use std::error::Error;
 use std::fs;
 
@@ -78,7 +78,7 @@ missing
 ```
 
 ```{rust}
-#| label: rust-bufreader
+//| label: rust-bufreader
 use std::error::Error;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
@@ -107,7 +107,7 @@ The iterator method `any()` is the counterpart of R's `any()`, and it stops at t
 Turning a line into numbers is a matter of splitting it and parsing each field, with `NA` becoming `None` (@sec-missingness):
 
 ```{rust}
-#| label: rust-parse-fields
+//| label: rust-parse-fields
 use std::error::Error;
 use std::fs;
 use std::num::ParseFloatError;
@@ -159,9 +159,9 @@ str(aq)
 The `csv` crate reads a file record by record. Without `serde`, each record is a `StringRecord`, a row of text fields:
 
 ```{rust}
-#| label: rust-csv-records
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-csv-records
+//| cargo: true
+//| filename: src/main.rs
 use std::error::Error;
 
 fn main() -> Result<(), Box<dyn Error>> {
@@ -180,10 +180,10 @@ The reader treats the first line as a header and removes the quotes around the n
 With `serde`, the reader can turn each record into a struct instead. The attribute `#[derive(Deserialize)]` writes the code that fills in the struct from a record, and `#[serde(rename = "...")]` matches a field to a column whose name differs from it. A first attempt stops partway through the file:
 
 ```{rust}
-#| label: rust-csv-serde-error
-#| cargo: true
-#| filename: src/main.rs
-#| error: true
+//| label: rust-csv-serde-error
+//| cargo: true
+//| filename: src/main.rs
+//| error: true
 use serde::Deserialize;
 use std::error::Error;
 
@@ -210,9 +210,9 @@ fn main() -> Result<(), Box<dyn Error>> {
 The struct lists only the columns it needs; the reader skips the others. Like `parse()` and `collect()`, `deserialize()` needs to know what type to build, which `let day: Day` tells it. The first four rows come through, and the fifth, whose ozone reading is `NA`, stops the program. The `csv` crate reads an empty field into an `Option<f64>` as `None`, and `NA` is neither empty nor a number. The crate also provides a fix, `csv::invalid_option`, which turns any field that fails to parse into `None`:
 
 ```{rust}
-#| label: rust-csv-serde
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-csv-serde
+//| cargo: true
+//| filename: src/main.rs
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -274,9 +274,9 @@ cat(readLines(path), sep = "\n")
 ```
 
 ```{rust}
-#| label: rust-write-csv
-#| cargo: true
-#| filename: src/main.rs
+//| label: rust-write-csv
+//| cargo: true
+//| filename: src/main.rs
 # use serde::Deserialize;
 # use std::collections::BTreeMap;
 use std::error::Error;

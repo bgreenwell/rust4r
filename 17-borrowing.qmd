@@ -24,7 +24,7 @@ x
 ```
 
 ```{rust}
-#| label: rust-borrow
+//| label: rust-borrow
 fn mean_of(values: &[f64]) -> f64 {
     let mut sum = 0.0;
     for value in values {
@@ -61,7 +61,7 @@ References have already appeared several times:
 A function that changes a value it doesn't own takes a mutable reference, `&mut`:
 
 ```{rust}
-#| label: rust-mut-ref
+//| label: rust-mut-ref
 fn scale(values: &mut [f64], factor: f64) {
     for i in 0..values.len() {
         values[i] = values[i] * factor;
@@ -82,7 +82,7 @@ An R function can't do this to a vector. As @sec-ownership showed, a change to a
 To change a plain number through a reference, put `*` in front of the reference to reach the value it points to:
 
 ```{rust}
-#| label: rust-deref
+//| label: rust-deref
 fn add_one(count: &mut i32) {
     *count = *count + 1;
 }
@@ -104,8 +104,8 @@ The `fmt()` method in @sec-display took `f: &mut fmt::Formatter`. That's a mutab
 At any moment, a value can have either any number of shared references or exactly one mutable reference, but not both [@rustbook, sec. 4.2]. Here a shared reference into a vector is still in use when the code tries to change the vector:
 
 ```{rust}
-#| label: rust-borrow-conflict
-#| error: true
+//| label: rust-borrow-conflict
+//| error: true
 let mut x = vec![1.0, 2.0, 3.0];
 let first = &x[0];
 x.push(4.0);
@@ -117,7 +117,7 @@ The call `x.push(4.0)` needs a mutable reference to `x`, but `first` still refer
 A borrow lasts until the reference's last use, not until the end of the block. Use `first` before the `push()`, and the program compiles:
 
 ```{rust}
-#| label: rust-borrow-ends
+//| label: rust-borrow-ends
 let mut x = vec![1.0, 2.0, 3.0];
 let first = &x[0];
 println!("{first}");
@@ -136,8 +136,8 @@ R never runs into this conflict, because R has no references into a vector. In R
 A reference must not outlive the value it refers to. Here `x` is dropped at the end of the inner block while `r` still refers to it:
 
 ```{rust}
-#| label: rust-lifetime-error
-#| error: true
+//| label: rust-lifetime-error
+//| error: true
 let r;
 {
     let x = vec![1.0, 2.0, 3.0];
@@ -155,8 +155,8 @@ This error can't happen in R. R's garbage collector keeps a value alive as long 
 Most of the time, lifetimes are worked out without any help. A function that takes one reference and returns one, such as `fn largest(values: &[f64]) -> &f64`, needs no annotation: the compiler assumes the result borrows from the argument. That assumption is one of a few *lifetime elision* rules that cover most functions [@rustbook, sec. 10.3]. With two reference arguments, the compiler can't guess which one the result borrows from:
 
 ```{rust}
-#| label: rust-missing-lifetime
-#| error: true
+//| label: rust-missing-lifetime
+//| error: true
 fn longer(a: &str, b: &str) -> &str {
     if a.len() >= b.len() { a } else { b }
 }
@@ -169,7 +169,7 @@ fn main() {
 The fix is the one the compiler suggests, a named lifetime:
 
 ```{rust}
-#| label: rust-lifetime
+//| label: rust-lifetime
 fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.len() >= b.len() { a } else { b }
 }
@@ -184,8 +184,8 @@ The `'a` in the signature is a lifetime parameter. It's declared in angle bracke
 Every call has to respect that relationship. This one uses the result after `b` is dropped at the end of the inner block:
 
 ```{rust}
-#| label: rust-lifetime-scope
-#| error: true
+//| label: rust-lifetime-scope
+//| error: true
 fn longer<'a>(a: &'a str, b: &'a str) -> &'a str {
     if a.len() >= b.len() { a } else { b }
 }

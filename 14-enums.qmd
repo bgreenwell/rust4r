@@ -24,7 +24,7 @@ as.integer(severity)
 A Rust enum lists its variants, and each value is one of them:
 
 ```{rust}
-#| label: rust-enum
+//| label: rust-enum
 #[derive(Debug)]
 enum Severity {
     Low,
@@ -73,8 +73,8 @@ A string with no matching case falls through: `switch()` returns `NULL`, invisib
 Rust's `match` must cover every variant, and leaving one out is a compile error:
 
 ```{rust}
-#| label: rust-match-missing
-#| error: true
+//| label: rust-match-missing
+//| error: true
 enum Severity {
     Low,
     Medium,
@@ -98,7 +98,7 @@ The error names the variant that isn't handled. Each arm of a `match` has a patt
 When several variants should be handled the same way, `_` matches anything not handled by an earlier arm:
 
 ```{rust}
-#| label: rust-match-wildcard
+//| label: rust-match-wildcard
 # enum Severity {
 #     Low,
 #     Medium,
@@ -153,7 +153,7 @@ is.null(dist_mean(list(family = "exponential", rate = 2)))
 Here's the running class as an enum, named `Dist` to keep it apart from the `Distribution` trait:
 
 ```{rust}
-#| label: rust-enum-data
+//| label: rust-enum-data
 #[derive(Debug, Clone, Copy)]
 enum Dist {
     Normal { mean: f64, sd: f64 },
@@ -215,7 +215,7 @@ S4's `setClassUnion()`, mentioned in @sec-s4, sits on the enum side: it gathers 
 @sec-missingness used `Option` with `if let` and `unwrap_or()`. It's an ordinary enum from the standard library, with two variants: `Some`, which holds a value, and `None`. Unlike `Severity`'s variants, they need no prefix, because Rust makes them available in every program [@rustbook, sec. 6.1]. A `match` handles both cases directly:
 
 ```{rust}
-#| label: rust-match-option
+//| label: rust-match-option
 let reading: Option<f64> = None;
 let text = match reading {
     Some(value) => format!("reading: {value}"),
@@ -231,7 +231,7 @@ In Rust, `if let` is shorthand for a `match` with one pattern: its block runs wh
 @sec-multiple-dispatch promised a workaround for choosing code from the runtime types of two values. With an enum, `match` can take a pair of values, written `(a, b)`, and give an arm to each combination:
 
 ```{rust}
-#| label: rust-match-pair
+//| label: rust-match-pair
 # #[derive(Debug, Clone, Copy)]
 # enum Dist {
 #     Normal { mean: f64, sd: f64 },

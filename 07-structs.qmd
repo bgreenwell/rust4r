@@ -22,7 +22,7 @@ dist$sd
 In Rust, you first define a struct, then create a value of it:
 
 ```{rust}
-#| label: rust-struct
+//| label: rust-struct
 struct Normal {
     mean: f64,
     sd: f64,
@@ -55,8 +55,8 @@ The misspelled `dist$sdev` returns `NULL` instead of an error. The shortened `di
 In Rust, mistakes like these don't compile, and the compiler reports all of them at once. This program leaves out a field, puts text in a number field, and misspells a field name:
 
 ```{rust}
-#| label: rust-struct-errors
-#| error: true
+//| label: rust-struct-errors
+//| error: true
 struct Normal {
     mean: f64,
     sd: f64,
@@ -125,7 +125,7 @@ names(dist)
 In Rust, changing a field requires `mut` on the variable, which then covers every field:
 
 ```{rust}
-#| label: rust-struct-modify
+//| label: rust-struct-modify
 # struct Normal {
 #     mean: f64,
 #     sd: f64,
@@ -142,8 +142,8 @@ println!("{}", dist.sd);
 R prints a list without being asked how. Rust doesn't know how to print a struct you've just defined, even in the debugging form:
 
 ```{rust}
-#| label: rust-debug-error
-#| error: true
+//| label: rust-debug-error
+//| error: true
 struct Normal {
     mean: f64,
     sd: f64,
@@ -158,7 +158,7 @@ fn main() {
 The compiler's suggestion is the usual fix. Putting `#[derive(Debug)]` above the struct asks the compiler to write the printing code for you:
 
 ```{rust}
-#| label: rust-derive-debug
+//| label: rust-derive-debug
 #[derive(Debug)]
 struct Normal {
     mean: f64,
@@ -194,7 +194,7 @@ variance(dist)
 In Rust, functions that belong to a type go in an `impl` block for that type:
 
 ```{rust}
-#| label: rust-impl
+//| label: rust-impl
 struct Normal {
     mean: f64,
     sd: f64,

@@ -26,7 +26,7 @@ str(dist)
 Rust's equivalent of that fallback is the `Debug` trait. You get it with `#[derive(Debug)]`, as in @sec-structs, and print with `{:?}`, or with `{:#?}` to spread the fields over several lines:
 
 ```{rust}
-#| label: rust-debug
+//| label: rust-debug
 #[derive(Debug)]
 struct Normal {
     mean: f64,
@@ -52,7 +52,7 @@ cat(s, "\n")
 ```
 
 ```{rust}
-#| label: rust-debug-display
+//| label: rust-debug-display
 let s = "say \"hi\"";
 println!("{:?}", s);
 println!("{}", s);
@@ -80,7 +80,7 @@ format(dist)
 In Rust, you implement `Display` for the type. The trait has one method, `fmt()`, which writes the text:
 
 ```{rust}
-#| label: rust-display
+//| label: rust-display
 use std::fmt;
 
 struct Normal {
@@ -133,7 +133,7 @@ sprintf("%e", x)
 ```
 
 ```{rust}
-#| label: rust-number-formats
+//| label: rust-number-formats
 let x = std::f64::consts::PI * 1000.0;
 println!("{}", x);
 println!("{:.2}", x);
@@ -197,7 +197,7 @@ summary(dist)
 Rust has no standard `summary()` trait, but the same design carries over: a method returns a summary struct, and the struct implements `Display`:
 
 ```{rust}
-#| label: rust-summary
+//| label: rust-summary
 use std::fmt;
 
 struct Normal {

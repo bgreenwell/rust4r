@@ -8,7 +8,9 @@
 # fails on Windows. A chapter fails when its R code stops with an error, or
 # when a Rust chunk not marked `error: true` fails to compile or panics. The
 # job renders every chapter even after a failure, and its summary lists each
-# chapter that failed with the end of its log.
+# chapter that failed with the end of its log. Windows skips chapter 28,
+# whose R examples fork worker processes with mclapply(), as the chapter
+# explains Windows can't.
 #
 # Output that changed without failing, such as a reworded compiler message,
 # is compared with the committed _freeze/ results, in the job summary and in
@@ -60,6 +62,27 @@ jobs:
           install-quarto: true
           quarto-version: 1.11.9
 
+      # rextendr 0.5.0's Windows build rules leave out -lsynchronization,
+      # which Rust 1.100 and later need, so chapter 30's package fails to link
+      # (extendr/rextendr#578). Until a release with the fix reaches CRAN,
+      # use the development version on Windows.
+      - name: Install rextendr with the Windows link fix
+        if: runner.os == 'Windows'
+        env:
+          GITHUB_PAT: ${{ github.token }}
+        # A file, since Rscript on Windows crashes on a multi-line -e
+        run: |
+          cat > rextendr.R <<'EOF'
+          if (packageVersion("rextendr") <= "0.5.0") {
+            if (!requireNamespace("remotes", quietly = TRUE)) {
+              install.packages("remotes", repos = "https://cloud.r-project.org")
+            }
+            remotes::install_github("extendr/rextendr")
+          }
+          cat("rextendr", format(packageVersion("rextendr")), "\n")
+          EOF
+          Rscript rextendr.R
+
       # Clippy for chapters 26 to 29. On Windows, R packages build Rust code
       # for the GNU target, with Rtools' compilers (chapter 30).
       - uses: dtolnay/rust-toolchain@stable
@@ -72,8 +95,14 @@ jobs:
           rm -rf _freeze
           mkdir -p logs
           : > logs/failed.txt
+          : > logs/skipped.txt
           for qmd in *.qmd; do
             grep -qE '^```\{(r|rust)' "$qmd" || continue
+            if [ "$RUNNER_OS" = Windows ] && [ "$qmd" = 28-concurrency.qmd ]
+            then
+              echo "$qmd" >> logs/skipped.txt
+              continue
+            fi
             echo "::group::$qmd"
             if ! quarto render "$qmd" --to html 2>&1 | tee "logs/${qmd%.qmd}.log"
             then
@@ -117,6 +146,9 @@ jobs:
               done < logs/failed.txt
             else
               echo "Every chapter rendered."
+            fi
+            if [ -s logs/skipped.txt ]; then
+              echo "Skipped: $(tr '\n' ' ' < logs/skipped.txt)"
             fi
 
             # The markdown holds code fences of its own, hence the tildes
