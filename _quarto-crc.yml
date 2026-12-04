@@ -22,3 +22,7 @@ format:
       - file: latex/crc-preamble.tex
       # Darker grays for the callouts in black-and-white print
       - file: latex/crc-grayscale.tex
+    # Lines filters/code-labels.lua reserves for a section heading when it
+    # keeps a heading, a lead-in, and a chunk together: krantz's headings,
+    # with a rule above, take about 6 to the online PDF's 3
+    code-labels-heading-lines: 6

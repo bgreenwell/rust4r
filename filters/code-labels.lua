@@ -154,6 +154,10 @@ end
 -- moving them would leave a large gap.
 local CHARS_PER_LINE = 90
 local MAX_LEAD = 4
+-- Lines a section heading takes with the space around it. The CRC profile's
+-- headings, with a rule above them, take more, so _quarto-crc.yml sets
+-- code-labels-heading-lines to 6.
+local HEADING_LINES = 3
 
 local function lead_in_lines(block)
   if block == nil or block.t ~= "Para" then
@@ -198,7 +202,7 @@ function Blocks(blocks)
       local at = #out
       if at > 1 and out[at - 1].t == "Header" then
         at = at - 1
-        lead = lead + 3
+        lead = lead + HEADING_LINES
       end
       out:insert(at, pandoc.RawBlock("latex",
         string.format("\\needspace{%d\\baselineskip}", lead + n)))
@@ -207,3 +211,18 @@ function Blocks(blocks)
   end
   return out
 end
+
+-- Read the heading allowance first, in a pass of its own: a filter's Meta
+-- function otherwise runs after Blocks()
+return {
+  {
+    Meta = function(meta)
+      local lines = meta["code-labels-heading-lines"]
+      if lines then
+        HEADING_LINES = tonumber(pandoc.utils.stringify(lines))
+          or HEADING_LINES
+      end
+    end,
+  },
+  { CodeBlock = CodeBlock, Div = Div, Blocks = Blocks },
+}
