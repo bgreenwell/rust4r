@@ -873,9 +873,9 @@ fn signif(x: f64) -> String {
 }
 
 /// Lays out rows of cells the way R prints a matrix, each column as wide as
-/// its widest cell, one space apart. Cells are right-aligned, except names
-/// in the first column when `left_names` is true.
-fn layout(rows: &[Vec<String>], left_names: bool) -> String {
+/// its widest cell, `gap` spaces apart. Cells are right-aligned, except
+/// names in the first column when `left_names` is true.
+fn layout(rows: &[Vec<String>], left_names: bool, gap: usize) -> String {
     let widths: Vec<usize> = (0..rows[0].len())
         // Characters, not bytes, as format!() pads by characters
         .map(|j| {
@@ -885,6 +885,7 @@ fn layout(rows: &[Vec<String>], left_names: bool) -> String {
                 .unwrap_or(0)
         })
         .collect();
+    let space = " ".repeat(gap);
     let lines: Vec<String> = rows
         .iter()
         .map(|row| {
@@ -895,7 +896,7 @@ fn layout(rows: &[Vec<String>], left_names: bool) -> String {
                 format!("{:>width$}", row[0])
             };
             for (cell, &width) in row.iter().zip(&widths).skip(1) {
-                line.push_str(&format!(" {cell:>width$}"));
+                line.push_str(&format!("{space}{cell:>width$}"));
             }
             line
         })
@@ -903,26 +904,38 @@ fn layout(rows: &[Vec<String>], left_names: bool) -> String {
     lines.join("\n")
 }
 
-// print(m) in R, each column to 7 significant digits, but with each row
-// in brackets instead of R's labels, [1,] and [,1], which count from 1
+// print(m) in R, each column to 7 significant digits, but drawn in tall
+// brackets with the shape after them, as a textbook writes a matrix, not
+// with R's labels, [1,] and [,1], which count from 1
 impl fmt::Display for Matrix {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
-        if self.nrow() == 0 || self.ncol() == 0 {
+        let (n, p) = (self.nrow(), self.ncol());
+        if n == 0 || p == 0 {
             // As R prints a 0 x 0 matrix
-            return write!(f, "<{} x {} matrix>", self.nrow(), self.ncol());
+            return write!(f, "<{n} x {p} matrix>");
         }
-        let mut rows = vec![Vec::new(); self.nrow()];
-        for j in 0..self.ncol() {
+        let mut rows = vec![Vec::new(); n];
+        for j in 0..p {
             let places = decimals(self.col(j), 7);
             for (i, x) in self.col(j).iter().enumerate() {
                 rows[i].push(format!("{x:.places$}"));
             }
         }
-        let lines: Vec<String> = layout(&rows, false)
+        let lines: Vec<String> = layout(&rows, false, 2)
             .lines()
-            .map(|line| format!("[ {line} ]"))
+            .map(|line| format!("| {line} |"))
             .collect();
-        write!(f, "{}", lines.join("\n"))
+        // The corners: * and up to two dashes on each side, then spaces
+        let width = lines[0].chars().count();
+        let dashes = ((width - 2) / 2).min(2);
+        let serif = "-".repeat(dashes);
+        let space = " ".repeat(width - 2 - 2 * dashes);
+        let edge = format!("*{serif}{space}{serif}*");
+        writeln!(f, "{edge}")?;
+        for line in &lines {
+            writeln!(f, "{line}")?;
+        }
+        write!(f, "{edge} {n} x {p}")
     }
 }
 
@@ -960,7 +973,7 @@ pub fn print_fit(
     }
 
     println!("Coefficients:");
-    println!("{}", layout(&rows, true));
+    println!("{}", layout(&rows, true, 1));
     println!();
     println!(
         "Residual standard error: {} on {} degrees of freedom",
@@ -986,9 +999,9 @@ pub fn print_fit(
 
 The function `decimals()` follows R's rule for `format(x, digits = digits)` in fixed notation, with 4 digits for a fit and 7 for a matrix. For each value, it works out how many decimals that many significant digits would take, from the value's order of magnitude, formats the value with that many, and counts the decimals that remain after dropping trailing zeros. The largest count wins. Within it, `split_once('.')` splits the text at the decimal point, returning `None` if there isn't one, and `trim_end_matches('0')` drops the trailing zeros. The loop header `for &x in values` takes each `&f64` apart, as `rows()` did. The function `signif()` rounds first, as R's `signif()` does: `{x:.3e}` writes `x` in scientific notation with 3 decimals, `5.916e4` for 59161, and `parse()` reads that back as 59160. R also switches its output to scientific notation, such as `1.2e-10`, when that takes less room, which `lmrs` never does.
 
-Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, as R's `sprintf("%.*f", places, x)` does, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns numbers but left-aligns names such as `(Intercept)`, hence the `left_names` argument. Widths count characters with `chars().count()`, not bytes with `len()` (@sec-strings), so a column name with a letter such as `é` still lines up.
+Three format specifications take their settings from variables rather than the fixed numbers of @sec-display. A name followed by `$` stands for a variable, so `{x:.places$}` formats `x` with `places` decimals, as R's `sprintf("%.*f", places, x)` does, `{cell:>width$}` right-aligns `cell` in a field `width` characters wide, and `{:<width$}` left-aligns. The function `layout()` computes one width per column, from its widest cell, and lines the cells up the way R prints a matrix. R right-aligns numbers but left-aligns names such as `(Intercept)`, hence the `left_names` argument. The `gap` argument sets the spaces between columns: one in a fit, as in R, and two in a matrix, whose columns have no labels to set them apart. Widths count characters with `chars().count()`, not bytes with `len()` (@sec-strings), so a column name with a letter such as `é` still lines up.
 
-The implementation of `Display` for `Matrix` lives here rather than in `src/matrix.rs`. A crate can implement a trait for any type it defines, in any of its modules (@sec-s3-traits), so all of the printing can sit in one file. Like R's `print()`, it shows each column to 7 significant digits, but it leaves out R's row and column labels and puts each row in brackets, the way a textbook writes a matrix. The function `print_fit()` follows `summary(lm())`, which gives the estimates and standard errors the same number of decimals and the t values at most 3. Its `boot` argument is an `Option<&[f64]>`, with a slice of bootstrap standard errors when there are some.
+The implementation of `Display` for `Matrix` lives here rather than in `src/matrix.rs`. A crate can implement a trait for any type it defines, in any of its modules (@sec-s3-traits), so all of the printing can sit in one file. Like R's `print()`, it shows each column to 7 significant digits, but it leaves out R's row and column labels. It draws the matrix the way a textbook writes one instead, in tall brackets, with its shape after them: `2 x 3` for two rows and three columns, where a textbook would write the shape as a subscript. The macro `writeln!()` writes a line to `f`, as `println!()` writes one to the screen. The last line uses `write!()`, since `println!("{m}")` adds the final newline itself. The function `print_fit()` follows `summary(lm())`, which gives the estimates and standard errors the same number of decimals and the t values at most 3. Its `boot` argument is an `Option<&[f64]>`, with a slice of bootstrap standard errors when there are some.
 
 With `Display` in place, a short `src/main.rs` can check the library against the R session at the start of the chapter:
 
