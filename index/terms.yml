@@ -1,0 +1,723 @@
+# Index terms for the PDF. README.md explains the fields and how the
+# filter will place entries. Seeded on 2026-12-11 from the italicized
+# definitions, appendix C's concept map, and the chapters' topics; add
+# and prune during the hand edit.
+
+# Ideas the book compares across R and Rust -----------------------------
+
+- entry: missing values
+  match: [missing value, missing values, missingness]
+  see-also: ["`NA`", "`Option`"]
+
+- entry: copy-on-modify
+  see-also: [ownership, "`tracemem()`"]
+
+- entry: garbage collection
+  match: [garbage collector, garbage collection]
+  see-also: [ownership, "`Drop`"]
+
+- entry: vectorization
+  match: [vectorized, vectorization]
+  sub:
+    - entry: recycling
+      match: [recycling, recycled]
+
+- entry: lazy evaluation
+  sub:
+    - entry: of R's arguments
+      match: [lazily, lazy evaluation, "`force()`"]
+      chapters: [sec-closures]
+    - entry: of iterators
+      match: [lazy, laziness]
+      chapters: [sec-iterators]
+
+- entry: non-standard evaluation
+  match: [non-standard evaluation, NSE]
+  see-also: [macros]
+  sub:
+    - entry: data masking
+
+- entry: environments
+  match: [environment, environments]
+  chapters: [sec-environments, sec-closures]
+  see-also: [borrowing, "`RefCell`"]
+
+- entry: dispatch
+  sub:
+    - entry: single
+      match: [single dispatch]
+    - entry: multiple
+      match: [multiple dispatch]
+    - entry: static
+      match: [static dispatch]
+    - entry: dynamic
+      match: [dynamic dispatch]
+
+- entry: integers
+  match: [integer, integers]
+  chapters: [sec-types]
+  sub:
+    - entry: overflow
+      match: [overflow, overflows]
+      chapters: [sec-types]
+    - entry: division
+      match: [integer division]
+
+- entry: floating-point numbers
+  match: [floating-point, floating point]
+  chapters: [sec-types]
+
+- entry: type conversion
+  match: [coercion, coerced, conversion, conversions]
+  chapters: [sec-types]
+  see-also: ["`as`"]
+
+- entry: strings
+  chapters: [sec-strings]
+  see-also: ["`String`", "`&str`"]
+  sub:
+    - entry: UTF-8
+    - entry: bytes and characters
+      match: [bytes]
+      chapters: [sec-strings]
+
+- entry: errors
+  chapters: [sec-errors]
+  see-also: ["`Result`", panics]
+  sub:
+    - entry: conditions (R)
+      match: [condition, conditions, condition classes]
+      chapters: [sec-errors]
+    - entry: error types of your own
+      match: [error enum, error type, error types]
+      chapters: [sec-errors]
+
+- entry: panics
+  match: [panic, panics, panicked]
+  see-also: ["`panic!`"]
+
+- entry: testing
+  match: [test, tests]
+  chapters: [sec-crates, sec-capstone, sec-agents]
+  sub:
+    - entry: "`#[test]`"
+    - entry: "`cargo test`"
+    - entry: test oracle
+
+- entry: documentation
+  chapters: [sec-crates]
+  sub:
+    - entry: doc comments
+      match: ["`///`", doc comment, doc comments]
+    - entry: "`cargo doc`"
+    - entry: "**roxygen2**"
+
+- entry: packages (R)
+  match: [package, packages]
+  chapters: [sec-crates, sec-extending-r]
+  see-also: [crates]
+
+- entry: namespaces (R)
+  match: ["`NAMESPACE`", namespace]
+  see-also: [modules, "`pub`"]
+
+- entry: concurrency
+  chapters: [sec-concurrency]
+  sub:
+    - entry: threads
+      match: [thread, threads]
+      chapters: [sec-concurrency]
+    - entry: scoped threads
+      match: [scoped]
+      chapters: [sec-concurrency]
+    - entry: join handles
+      match: [join handle]
+    - entry: data races
+      match: [data race, data races]
+    - entry: deadlocks
+      match: [deadlock, deadlocks]
+
+- entry: statements and expressions
+  match: [statement, statements, expression, expressions]
+  chapters: [sec-setup]
+
+- entry: shadowing
+  match: [shadows, shadowing, shadowed]
+
+- entry: tuples
+  match: [tuple, tuples]
+
+- entry: ranges
+  match: [range, ranges]
+  chapters: [sec-setup, sec-vectors]
+
+- entry: slices
+  match: [slice, slices]
+  chapters: [sec-vectors, sec-strings, sec-borrowing]
+
+- entry: linker
+
+- entry: import library
+
+- entry: editions
+  match: [edition, 2024 edition]
+
+# Rust's ideas, in prose -------------------------------------------------
+
+- entry: ownership
+  match: [ownership, owner, owns]
+  sub:
+    - entry: moves
+      match: [move, moves, moved]
+      chapters: [sec-s3-traits, sec-operators, sec-ownership, sec-closures]
+    - entry: "`Copy` types"
+      match: ["`Copy`"]
+      chapters: [sec-ownership]
+    - entry: "`.clone()`"
+      match: ["`.clone()`", "`clone()`"]
+      chapters: [sec-ownership]
+
+- entry: borrowing
+  match: [borrow, borrows, borrowing, borrowed]
+  chapters: [sec-ownership, sec-borrowing, sec-environments]
+  sub:
+    - entry: shared references
+      match: [shared reference, shared references]
+    - entry: mutable references
+      match: [mutable reference, mutable references]
+    - entry: rules
+      match: [borrowing rules]
+
+- entry: references
+  match: [reference, references]
+  chapters: [sec-borrowing]
+  see-also: [borrowing]
+
+- entry: lifetimes
+  match: [lifetime, lifetimes]
+  sub:
+    - entry: elision
+      match: [lifetime elision]
+
+- entry: interior mutability
+  see-also: ["`RefCell`"]
+
+- entry: deref coercion
+
+- entry: structs
+  match: [struct, structs]
+  chapters: [sec-structs, sec-s4]
+  sub:
+    - entry: fields
+      match: [field, fields]
+      chapters: [sec-structs, sec-s4]
+    - entry: private fields
+      match: [private field, private fields]
+    - entry: methods
+      match: [method, methods]
+      chapters: [sec-structs]
+
+- entry: enums
+  match: [enum, enums]
+  chapters: [sec-enums, sec-errors]
+  sub:
+    - entry: variants
+      match: [variant, variants]
+      chapters: [sec-enums]
+
+- entry: patterns
+  match: [pattern, patterns]
+  chapters: [sec-enums, sec-capstone]
+
+- entry: traits
+  match: [trait, traits]
+  chapters: [sec-s3-traits, sec-s4, sec-generics]
+  sub:
+    - entry: default methods
+      match: [default method, default methods]
+    - entry: trait bounds
+      match: [trait bound, trait bounds]
+    - entry: trait objects
+      match: [trait object, trait objects]
+    - entry: orphan rule
+    - entry: dyn compatibility
+    - entry: operator traits
+      match: [operator trait, operator traits]
+
+- entry: generics
+  match: [generic function, type parameter, type parameters]
+  sub:
+    - entry: monomorphization
+    - entry: generic implementations
+      match: [generic implementation]
+
+- entry: closures
+  match: [closure, closures]
+  chapters: [sec-iterators, sec-closures, sec-concurrency]
+  sub:
+    - entry: capturing variables
+      match: [capture, captures, captured]
+      chapters: [sec-closures]
+    - entry: "`move`"
+      chapters: [sec-closures]
+
+- entry: iterators
+  match: [iterator, iterators]
+  see-also: [apply family]
+
+- entry: macros
+  match: [macro, macros]
+  see-also: [non-standard evaluation]
+  sub:
+    - entry: "`macro_rules!`"
+    - entry: hygiene
+      match: [hygienic]
+
+- entry: modules
+  match: [module, modules]
+  chapters: [sec-s4, sec-crates]
+
+- entry: crates
+  match: [crate, crates]
+  chapters: [sec-crates, sec-capstone]
+  see-also: [packages (R)]
+  sub:
+    - entry: binary
+      match: [binary]
+      chapters: [sec-crates]
+    - entry: library
+      match: [library crate, library]
+      chapters: [sec-crates, sec-capstone]
+
+- entry: unsafe code
+  match: ["`unsafe`", unsafe]
+  sub:
+    - entry: raw pointers
+      match: [raw pointer, raw pointers]
+
+- entry: foreign function interface
+  match: ["`extern \"C\"`", "`.Call()`"]
+  chapters: [sec-extending-r]
+
+# R, in code --------------------------------------------------------------
+
+- entry: "`NA`"
+  chapters: [sec-types, sec-missingness, sec-extending-r]
+  see-also: ["`Option`", missing values]
+
+- entry: "`NULL`"
+  see-also: ["`Option`"]
+
+- entry: "`NaN`"
+
+- entry: "`is.na()`"
+  see-also: ["`Option`"]
+
+- entry: "`typeof()`"
+
+- entry: "`as.integer()`"
+  see-also: ["`as`", "`parse()`"]
+
+- entry: "`paste0()`"
+  see-also: ["`format!`"]
+
+- entry: "`sprintf()`"
+  see-also: ["`format!`"]
+
+- entry: "`nchar()`"
+
+- entry: "`str()`"
+  see-also: ["`Debug`"]
+
+- entry: "`print()`"
+  see-also: ["`Display`", "`dbg!`"]
+
+- entry: "`tracemem()`"
+  see-also: [copy-on-modify, ownership]
+
+- entry: S3
+  see-also: [traits]
+  sub:
+    - entry: "`UseMethod()`"
+    - entry: "`NextMethod()`"
+
+- entry: S4
+  see-also: [structs, traits]
+  sub:
+    - entry: "`setClass()`"
+    - entry: "`setMethod()`"
+    - entry: "`setClassUnion()`"
+    - entry: virtual classes
+      match: [virtual class]
+    - entry: "`show()`"
+
+- entry: S7
+  see-also: [structs, traits]
+  sub:
+    - entry: "`new_class()`"
+    - entry: validators
+      match: [validator, validators]
+      chapters: [sec-s7]
+    - entry: "`S7_on_load()`"
+
+- entry: Reference Classes
+  match: [Reference Class, Reference Classes]
+  see-also: ["`RefCell`"]
+
+- entry: "`on.exit()`"
+  see-also: ["`Drop`"]
+
+- entry: "`reg.finalizer()`"
+  see-also: ["`Drop`"]
+
+- entry: "`switch()`"
+  see-also: ["`match`"]
+
+- entry: factors (R)
+  match: [factor, factors]
+  chapters: [sec-enums]
+  see-also: [enums]
+
+- entry: apply family
+  see-also: [iterators]
+  sub:
+    - entry: "`lapply()`"
+    - entry: "`sapply()`"
+    - entry: "`vapply()`"
+    - entry: "`Map()`"
+    - entry: "`Filter()`"
+    - entry: "`Reduce()`"
+
+- entry: function factories
+  match: [function factory, function factories]
+  see-also: [closures]
+
+- entry: "`<<-`"
+  see-also: ["`FnMut`"]
+
+- entry: "`stop()`"
+  see-also: ["`Result`", "`panic!`"]
+
+- entry: "`warning()`"
+  see-also: ["`eprintln!`"]
+
+- entry: "`tryCatch()`"
+  see-also: ["`Result`"]
+
+- entry: "`stopifnot()`"
+  see-also: ["`assert!`"]
+
+- entry: "`substitute()`"
+  see-also: [macros]
+
+- entry: "`quote()`"
+  see-also: [macros]
+
+- entry: "`table()`"
+  see-also: ["`HashMap`"]
+
+- entry: "`split()`"
+  see-also: ["`BTreeMap`"]
+
+- entry: "`tapply()`"
+  see-also: ["`BTreeMap`"]
+
+- entry: "`unique()`"
+  see-also: ["`HashSet`"]
+
+- entry: "`%in%`"
+  see-also: ["`HashSet`"]
+
+- entry: data frames
+  match: [data frame, data frames]
+  see-also: [structs]
+
+- entry: "`readLines()`"
+  see-also: ["`BufReader`"]
+
+- entry: "`read.csv()`"
+  see-also: ["`csv`"]
+
+- entry: "`commandArgs()`"
+  see-also: ["`clap`"]
+
+- entry: "`Rscript`"
+
+- entry: "`set.seed()`"
+  see-also: ["`rand`"]
+
+- entry: "`rnorm()`"
+  see-also: ["`rand`"]
+
+- entry: "`mclapply()`"
+  see-also: [concurrency, "`rayon`"]
+
+- entry: "`unlist()`"
+
+- entry: "`matrix()`"
+  see-also: ["`Matrix`"]
+
+- entry: "`%*%`"
+
+- entry: "`crossprod()`"
+
+- entry: "`chol()`"
+
+- entry: "`solve()`"
+
+- entry: "`lm()`"
+
+- entry: "`na.omit()`"
+
+- entry: "`optim()`"
+
+- entry: "`.Call()`"
+  see-also: [foreign function interface]
+
+- entry: "`R CMD check`"
+  see-also: [Cargo, Clippy]
+
+- entry: "`DESCRIPTION`"
+  see-also: [Cargo]
+
+# Rust, in code -----------------------------------------------------------
+
+- entry: "`let`"
+  chapters: [sec-setup]
+  sub:
+    - entry: "`mut`"
+      chapters: [sec-setup, sec-ownership]
+
+- entry: "`fn`"
+  chapters: [sec-setup]
+
+- entry: "`main()`"
+  chapters: [sec-setup, sec-errors]
+
+- entry: "`Vec`"
+  sub:
+    - entry: "`vec!`"
+
+- entry: "`String`"
+
+- entry: "`&str`"
+
+- entry: "`Option`"
+  see-also: ["`NA`", missing values]
+  sub:
+    - entry: "`if let`"
+      chapters: [sec-missingness]
+    - entry: "`unwrap_or()`"
+      chapters: [sec-missingness]
+    - entry: "`expect()`"
+      chapters: [sec-missingness]
+
+- entry: "`Result`"
+  see-also: [errors]
+  sub:
+    - entry: "`?` operator"
+      match: ["`?`"]
+      chapters: [sec-errors]
+    - entry: "`map_err()`"
+    - entry: "`Box<dyn Error>`"
+
+- entry: "`match`"
+  see-also: ["`switch()`"]
+
+- entry: "`impl`"
+  chapters: [sec-structs, sec-s3-traits]
+
+- entry: "`impl Trait`"
+
+- entry: "`Box`"
+  chapters: [sec-generics]
+
+- entry: "`dyn`"
+  chapters: [sec-generics]
+
+- entry: "`pub`"
+  chapters: [sec-s4, sec-crates]
+
+- entry: "`use`"
+  chapters: [sec-crates]
+
+- entry: "`as`"
+  chapters: [sec-types]
+
+- entry: "`#[derive]`"
+  match: ["`#[derive(Debug)]`", "`#[derive(Clone, Copy)]`", "`#[derive(Clone, Copy, PartialEq)]`"]
+
+- entry: "`Display`"
+  match: ["`Display`", "`fmt::Display`", "`impl fmt::Display`"]
+
+- entry: "`Debug`"
+
+- entry: "`Drop`"
+
+- entry: "`Rc`"
+
+- entry: "`RefCell`"
+
+- entry: "`Arc`"
+
+- entry: "`Mutex`"
+
+- entry: "`Index`"
+
+- entry: "`Add`"
+
+- entry: "`Fn`"
+
+- entry: "`FnMut`"
+
+- entry: "`HashMap`"
+  sub:
+    - entry: "`entry()`"
+
+- entry: "`BTreeMap`"
+
+- entry: "`HashSet`"
+
+- entry: "`BTreeSet`"
+
+- entry: "`BufReader`"
+
+- entry: "`println!`"
+
+- entry: "`format!`"
+
+- entry: "`eprintln!`"
+
+- entry: "`dbg!`"
+
+- entry: "`assert!`"
+  sub:
+    - entry: "`assert_eq!`"
+
+- entry: "`panic!`"
+
+- entry: "`std::env::args()`"
+
+- entry: "`parse()`"
+
+- entry: "`map()`"
+  chapters: [sec-iterators]
+
+- entry: "`filter()`"
+  chapters: [sec-iterators]
+
+- entry: "`fold()`"
+
+- entry: "`zip()`"
+
+- entry: "`collect()`"
+
+- entry: "`thread::spawn()`"
+
+- entry: "`thread::scope()`"
+
+# Tools, crates, and packages ------------------------------------------
+
+- entry: Cargo
+  chapters: [sec-setup, sec-crates]
+  sub:
+    - entry: "`Cargo.toml`"
+    - entry: "`Cargo.lock`"
+    - entry: "`cargo new`"
+    - entry: "`cargo run`"
+    - entry: "`cargo build`"
+    - entry: "`cargo check`"
+    - entry: "`cargo fmt`"
+    - entry: "`cargo add`"
+
+- entry: Clippy
+  sub:
+    - entry: "`cargo clippy`"
+    - entry: lints
+      match: [lint, lints]
+      chapters: [sec-crates, sec-agents]
+    - entry: "`clippy.toml`"
+
+- entry: rustc
+  match: ["`rustc`"]
+
+- entry: rustup
+  match: ["`rustup`"]
+
+- entry: rust-analyzer
+
+- entry: Rust Playground
+
+- entry: "`clap`"
+
+- entry: "`csv`"
+
+- entry: "`serde`"
+
+- entry: "`rand`"
+  sub:
+    - entry: "`StdRng`"
+
+- entry: "`rayon`"
+
+- entry: extendr
+  match: [extendr, "`extendr-api`", "`#[extendr]`"]
+  sub:
+    - entry: "**rextendr**"
+
+- entry: "**devtools**"
+
+- entry: "**usethis**"
+
+- entry: "**testthat**"
+
+- entry: "**renv**"
+
+- entry: CRAN
+  sub:
+    - entry: policy for Rust
+      match: [CRAN's policy]
+
+- entry: Quarto
+  chapters: [sec-toolchain]
+
+- entry: "**knitr**"
+  chapters: [sec-toolchain]
+  sub:
+    - entry: engines
+      match: [engine]
+      chapters: [sec-toolchain]
+
+- entry: coding agents
+  match: [coding agent, coding agents, agent, agents]
+  chapters: [sec-agents]
+  sub:
+    - entry: skills
+      chapters: [sec-agents]
+    - entry: "`AGENTS.md`"
+
+# The capstone and the running example ----------------------------------
+
+- entry: distribution classes
+  match: ["`Normal`", "`Uniform`", "`Distribution`"]
+  chapters: [sec-structs, sec-s3-traits, sec-s7, sec-running-class]
+
+- entry: least squares
+  sub:
+    - entry: normal equations
+    - entry: Cholesky decomposition
+      match: [Cholesky]
+
+- entry: "`Matrix`"
+  sub:
+    - entry: column-major order
+      match: [column-major]
+
+- entry: bootstrap
+  match: [bootstrap, bootstrapping]
+
+- entry: Welford's algorithm
+  match: [Welford]
+
+- entry: Box-Muller transform
+  match: [Box-Muller]
