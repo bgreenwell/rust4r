@@ -41,17 +41,37 @@ The book is written with Quarto [@quarto]. The **knitr** package [@knitr] runs e
 ```{r}
 #| label: versions
 #| echo: false
-cat(R.version.string, "\n")
-cat(system2("rustc", "--version", stdout = TRUE), "\n")
-pkgs <- c("S7", "rextendr", "usethis", "devtools")
-cat(sprintf("%s %s", pkgs, sapply(pkgs, \(p) format(packageVersion(p)))),
-    sep = "\n")
-deps <- grep('^[a-z]+ = .*"=', readLines("cargo/Cargo.toml"), value = TRUE)
-cat(sprintf("%s %s", sub(" .*", "", deps), sub('.*"=([0-9.]+)".*', "\\1", deps)),
-    sep = "\n")
-# The crate chapter 30's package depends on, pinned in its Cargo.toml chunk
-extendr <- grep("^extendr-api = '=", readLines("30-extending-r.qmd"), value = TRUE)
-cat("extendr-api", sub(".*'=([0-9.]+)'.*", "\\1", extendr), "\n")
+#| output: asis
+# The second word of a tool's --version line: "rustc 1.100.1 (...)"
+tool_version <- function(...) {
+  sub("^[^ ]+ ([^ ]+).*", "\\1", system2(..., stdout = TRUE)[1])
+}
+pkgs <- c("S7", "rextendr", "usethis", "devtools", "knitr")
+# The crates pinned in cargo/Cargo.toml, and the one chapter 30's package
+# pins in its Cargo.toml chunk
+crates <- c(
+  grep('^[a-z]+ = .*"=', readLines("cargo/Cargo.toml"), value = TRUE),
+  grep("^extendr-api = '=", readLines("30-extending-r.qmd"), value = TRUE)
+)
+r_side <- c(
+  R = format(getRversion()),
+  setNames(sapply(pkgs, \(p) format(packageVersion(p))), sprintf("**%s**", pkgs)),
+  Quarto = system2("quarto", "--version", stdout = TRUE)[1]
+)
+rust_side <- c(
+  rustc = tool_version("rustc", "--version"),
+  Cargo = tool_version("cargo", "--version"),
+  Clippy = tool_version("cargo", c("clippy", "--version")),
+  setNames(sub(".*[\"']=([0-9.]+)[\"'].*", "\\1", crates),
+           sprintf("`%s`", sub(" .*", "", crates)))
+)
+# Two pairs of columns, R's tools beside Rust's, padded to the same length
+n <- max(length(r_side), length(rust_side))
+pad <- function(x) c(x, rep("", n - length(x)))
+knitr::kable(
+  data.frame(pad(names(r_side)), pad(r_side), pad(names(rust_side)), pad(rust_side)),
+  col.names = rep(c("Software", "Version"), 2), row.names = FALSE
+)
 ```
 
 ## License
