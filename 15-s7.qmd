@@ -9,7 +9,7 @@ source("_common.R")
 S7 is a newer object system for R, meant as a successor to both S3 and S4. It was designed by the R Consortium's Object-Oriented Programming Working Group, which includes members of R Core, Bioconductor, and Posit [@s7]. It keeps S3's simplicity and adds what S4 brought: formal class definitions, typed properties, validators, and dispatch on several arguments. Several of its design choices land close to Rust's. This chapter builds the running class a third time, in S7, compares each piece with its Rust counterpart, and closes Part II by putting the Rust pieces from @sec-structs through @sec-enums together in one program. The matching section of the Rust book is "Characteristics of Object-Oriented Languages", which describes how Rust approaches objects, encapsulation, and inheritance [@rustbook, sec. 18.1].
 
 ::: {.callout-note title="A package from CRAN"}
-**S7** is the first of two exceptions to this book's base-R-only rule; the other is the package-building tools in @sec-extending-r. **S7** isn't part of R; install it from CRAN with `install.packages("S7")`. The examples use version 0.2.2.
+**S7** is the first of two exceptions to this book's base-R-only rule; the other is the package-building tools in @sec-extending-r. **S7** isn't part of R; install it from CRAN with `install.packages("S7")`. The examples use version `r format(packageVersion("S7"))`.
 :::
 
 ## Classes and properties
@@ -39,6 +39,8 @@ dist
 ```
 
 The class `distribution` is abstract, S7's version of a virtual class, and `normal` names it as its parent. A validator returns `NULL` when the object is valid and a message when it isn't.
+
+The first argument to `new_class()` is the class name, the one printed in `<normal>`, and by convention it matches the variable's name. Since version 1.0.0, **S7** can fill it in from the variable: `normal := new_class(parent = distribution, ...)` defines the same class [@s7]. This chapter passes the name, which works in every version.
 
 A `class_double` property holds a double vector of any length, not one number like Rust's `f64`, so the validator checks the lengths too. The constructor checks both the property types and the validator:
 
@@ -139,7 +141,7 @@ The `list(normal, normal)` argument is S7's form of an S4 signature: a method fo
 The last row is the difference that remains. S7 moved R's object system toward declared types, validated objects, and explicit interfaces. Rust's compiler checks the types and interfaces before the program runs and keeps outside code from going around `new()`, while S7 checks all three when the code runs.
 
 ::: {.callout-note title="Package developer notes: S7 in a package" collapse="true"}
-A package that uses **S7** should call `S7::methods_register()` from its `.onLoad()` function, so that its methods for generics in other packages, S3, S4, or S7, are registered when the package loads. The **S7** documentation recommends doing so even when it isn't strictly needed. In Rust, an `impl` takes effect wherever its type and trait are visible, with no registration step.
+A package that uses **S7** should call `S7::S7_on_load()` from its `.onLoad()` function, so that its methods for generics in other packages, S3, S4, or S7, are registered when the package loads. The **S7** documentation recommends doing so even when it isn't strictly needed [@s7]. It also asks for `S7::S7_on_unload()` in `.onUnload()`, and for a top-level call to `S7::S7_on_build()` in `zzz.R`, which removes the placeholders that `method<-` leaves in the package for other packages' generics. Before version 1.0.0, `S7_on_load()` was called `methods_register()`, a name that still works. In Rust, an `impl` takes effect wherever its type and trait are visible, with no registration step.
 :::
 
 ## The distribution classes in Rust
@@ -271,5 +273,5 @@ Part III turns from what objects are to how they live in memory: what happens wh
 | `new_generic()` and `method()` | Trait methods and `impl` blocks |
 | A method for the abstract parent | A default method |
 | ``method(`+`, list(normal, normal))`` | `impl Add<Normal> for Normal` |
-| `S7::methods_register()` in `.onLoad()` | No registration |
+| `S7::S7_on_load()` in `.onLoad()` | No registration |
 | Types, methods, and validity checked at runtime | Types, privacy, and trait methods checked at compile time; validity checked in `new()` |
